@@ -36,24 +36,16 @@ jobs:
       - name: kvm
         run: test -c /dev/kvm || { echo "no /dev/kvm on this runner"; exit 1; }
 
-      # passt, the VM's network, sandboxes itself in a user namespace;
-      # ubuntu's apparmor forbids those to users, containers included
-      - name: user namespaces
-        run: sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
-
-      # as a user, as at home: passt started as root drops to nobody, and
-      # then may not open its own uid_map
+      # without passt: it can't sandbox itself in a container, so test/vm
+      # falls back to qemu's own network
       - name: install and check
         run: |
           mkdir -p "$RUNNER_TEMP/cache"
           docker run --rm --privileged --device /dev/kvm \
-            -v "$PWD:/auryn:ro" -v "$RUNNER_TEMP/cache:/home/ci/.cache/auryn" \
+            -v "$PWD:/auryn:ro" -v "$RUNNER_TEMP/cache:/root/.cache/auryn" \
             archlinux:latest bash -euo pipefail -c '
-              pacman -Syu --noconfirm --needed qemu-base edk2-ovmf passt libarchive curl perl >/dev/null
-              useradd -M -d /home/ci ci
-              chown -R ci: /home/ci
-              chmod 0666 /dev/kvm
-              runuser -u ci -- bash -c "cd /auryn && test/vm"'
+              pacman -Syu --noconfirm --needed qemu-base edk2-ovmf libarchive curl perl >/dev/null
+              cd /auryn && test/vm'
 
       - name: logs
         if: failure()
