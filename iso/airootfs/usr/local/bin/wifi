@@ -1,0 +1,73 @@
+#!/usr/bin/env bash
+# wifi: join a wireless network from a menu, through iwd. what iwd joins
+# it remembers, and auryn carries what it remembers to the new system.
+# 0 once joined, 1 if there's no wifi to join with.
+
+set -euo pipefail
+
+IWD=net.connman.iwd
+
+prop() { # prop <object> <interface> <property>: its value, unquoted
+	local v
+	v=$(busctl get-property "$IWD" "$1" "$IWD.$2" "$3") || return
+	v=${v#* } v=${v#\"} v=${v%\"}
+	printf '%s\n' "$v"
+}
+
+# the first wifi device iwd has, as a station. iwd may still be starting
+rfkill unblock wifi 2>/dev/null || :
+st=''
+for _ in 1 2 3 4 5; do
+	for p in $(busctl tree --list "$IWD" 2>/dev/null); do
+		if prop "$p" Station State >/dev/null 2>&1; then st=$p; break 2; fi
+	done
+	sleep 1
+done
+[[ $st ]] || { echo "no wifi here"; exit 1; }
+dev=$(prop "$st" Device Name)
+
+while :; do
+	echo "scanning on $dev..."
+	busctl call "$IWD" "$st" "$IWD.Station" Scan 2>/dev/null || : # busy: one's on
+	sleep 1
+	while [[ $(prop "$st" Station Scanning) == true ]]; do sleep 0.5; done
+
+	# a(on) n "/net/connman/iwd/0/4/..._psk" -5800 ...: strongest first,
+	# signal in 100ths of a dBm
+	# not in the read: gone (the radio unplugged, or iwd restarting), stop,
+	# and let whoever ran this try again
+	nets=$(busctl call "$IWD" "$st" "$IWD.Station" GetOrderedNetworks)
+	read -ra a <<< "$nets"
+	names=() types=() paths=() items=()
+	for ((i = 2; i + 1 < ${#a[@]}; i += 2)); do
+		p=${a[i]//\"/} dbm=$(( a[i + 1] / 100 ))
+		name=$(prop "$p" Network Name) || continue # gone since the scan
+		type=$(prop "$p" Network Type) || continue
+		# enterprise wifi wants a file in /var/lib/iwd: see iwd.network(5)
+		[[ $type == 8021x ]] && continue
+		if (( dbm >= -60 )); then bars='****'; elif (( dbm >= -70 )); then bars='*** '
+		elif (( dbm >= -80 )); then bars='**  '; else bars='*   '; fi
+		names+=("$name") types+=("$type") paths+=("$p")
+		items+=("$(printf '%-32s %s  %s' "$name" "$bars" "${type/psk/locked}")")
+	done
+
+	echo
+	PS3="network (enter for the list again): "
+	select item in "${items[@]}" "scan again"; do [[ $item ]] && break; done
+	[[ ${item:-} ]] || exit 1 # no answer: ctrl+d
+	[[ $item == "scan again" ]] && continue
+	n=$((REPLY - 1))
+
+	args=()
+	# a locked network iwd hasn't joined before needs its passphrase
+	if [[ ${types[n]} == psk ]] && ! prop "${paths[n]}" Network KnownNetwork >/dev/null 2>&1; then
+		IFS= read -rsp "passphrase for ${names[n]}: " pass || exit 1
+		echo
+		args=(--passphrase "$pass")
+	fi
+	if iwctl "${args[@]}" station "$dev" connect "${names[n]}"; then
+		echo "joined ${names[n]}"
+		exit 0
+	fi
+	echo "couldn't join ${names[n]}: wrong passphrase, or out of range"
+done

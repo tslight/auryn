@@ -24,6 +24,8 @@ SWAP=${SWAP:-4G}
 MINDISK=$(( 16 << 30 )) # bytes: the ESP, swap, everything installed, room
 KERNEL_ARGS=${KERNEL_ARGS:-} # extra, e.g. console=ttyS0
 PKGCACHE=${PKGCACHE:-}       # a package cache to reuse across installs
+KEYMAP=${KEYMAP:-}           # the console's, e.g. us; else the country's
+LOCALE=${LOCALE:-}           # e.g. de_DE.UTF-8; else english, the country's way
 SERVICES=(getty@tty1 iwd systemd-networkd systemd-resolved systemd-timesyncd
           systemd-boot-update systemd-oomd fstrim.timer paccache.timer)
 MAYBE=(tlp power-profiles-daemon thermald bluetooth) # if hardware() picked them
@@ -39,11 +41,14 @@ ch()  { arch-chroot "$MNT" "$@"; }
 # nvme0n1 -> nvme0n1p1, sda -> sda1
 part() { [[ $1 =~ [0-9]$ ]] && echo "${1}p$2" || echo "$1$2"; }
 
+# Europe/London -> GB
+country() { awk -v z="$1" '$3 == z {print $1; exit}' /usr/share/zoneinfo/zone.tab; }
+
 ask() { # ask <var> <prompt> <regex>
 	local r
 	# no answer (ctrl+d, or answers piped in running out) is no: stop
 	while :; do
-		read -rp "$2: " r || die "no answer: stopping"
+		read -erp "$2: " r || die "no answer: stopping"
 		[[ $r =~ $3 ]] && break
 		echo "try again"
 	done
@@ -103,12 +108,6 @@ preflight() {
 	online || die "not online. for wifi: iwctl station wlan0 connect <network>"
 	[[ -f $DIR/packages && -d $DIR/rootfs && -d $DIR/home ]] || die "packages, rootfs or home missing"
 
-	# the passphrase is typed into the initramfs with this keymap, so it
-	# has to be typed with the same one now (on a serial line it's moot)
-	if [[ $(tty) == /dev/tty[0-9]* ]]; then
-		loadkeys "$(sed -n 's/^KEYMAP=//p' "$DIR/rootfs/etc/vconsole.conf")"
-	fi
-
 	# the ISO sets up its keyring and ranks mirrors at boot: let it finish.
 	# starting a unit that's already been and gone is a no-op.
 	systemctl start pacman-init.service
@@ -159,6 +158,24 @@ questions() {
 
 	say "this machine"
 	ask HOST "hostname" '^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?$'
+	# where it is: the clock, and from its country the wifi rules, the
+	# keymap and how dates and numbers look. tab completes, from zoneinfo.
+	cd /usr/share/zoneinfo
+	until ask ZONE "timezone, e.g. Europe/London (tab completes)" .; [[ $(country "$ZONE") ]]; do
+		echo "not a timezone with a country"
+	done
+	cd "$DIR"
+	CC=$(country "$ZONE")
+	# systemd's table, the one localectl uses: GB -> uk. none, or none
+	# that the console has (korea, romania, ...): us
+	if [[ ! $KEYMAP ]]; then
+		KEYMAP=$(awk -v l="${CC,,}" '$2 == l {print $1; exit}' /usr/share/systemd/kbd-model-map)
+		[[ $KEYMAP && $(find /usr/share/kbd/keymaps -name "$KEYMAP.map.gz") ]] || KEYMAP=us
+	fi
+	echo "  $CC: keymap $KEYMAP"
+	# the passphrase is typed into the initramfs with this keymap, so it
+	# has to be typed with the same one now (on a serial line it's moot)
+	if [[ $(tty) == /dev/tty[0-9]* ]]; then loadkeys "$KEYMAP"; fi
 
 	say "user"
 	# not a user or group the system has already (root, wheel, ...):
@@ -263,7 +280,7 @@ hardware() {
 	done
 	for d in /sys/bus/pci/devices/*; do
 		v=$(<"$d/vendor") c=$(<"$d/class")
-		drv=$(basename "$(readlink "$d/driver" 2>/dev/null)")
+		drv=$(basename "$(readlink "$d/driver" || :)") # none bound: ""
 		# only the firmware for the vendors actually here
 		for f in ${fw[$v]:-}; do echo "linux-firmware-$f"; done
 		# hardware video decode: libva picks whichever intel driver fits
@@ -298,6 +315,8 @@ strap() {
 		say "settings for this $model"
 		overlay "$DIR/machines/$model" "$MNT"
 	fi
+	# the initramfs asks for the disk's passphrase with this keymap
+	echo "KEYMAP=$KEYMAP" >> "$MNT/etc/vconsole.conf"
 
 	# pacstrap's downloads land in, and come from, $PKGCACHE. not later
 	# ones: the new system's pacman downloads as alpm, and caches that
@@ -319,24 +338,28 @@ strap() {
 }
 
 configure() {
-	local lang zone cc km layout model variant s
+	local lang layout model variant s
 	say "configuring"
 	echo "$HOST" > "$MNT/etc/hostname"
-	lang=$(sed -n 's/^LANG=//p' "$MNT/etc/locale.conf")
+	ln -sf "/usr/share/zoneinfo/$ZONE" "$MNT/etc/localtime"
+	# english, with the country's dates and numbers where glibc has them
+	# (en_GB, en_IE, en_IN...), else en_US. some are utf-8 by name, some
+	# without saying: "en_GB.UTF-8 UTF-8", "en_IN UTF-8"
+	lang=${LOCALE:-$(awk -v c="$CC" '$1 ~ "^en_" c "(\\.UTF-8)?$" && $2 == "UTF-8" {print $1; exit}' \
+		"$MNT/usr/share/i18n/SUPPORTED")}
+	lang=${lang:-en_US.UTF-8}
+	echo "LANG=$lang" > "$MNT/etc/locale.conf"
 	sed -i "s/^#\(${lang//./\\.} \)/\1/" "$MNT/etc/locale.gen"
 	ch locale-gen
 
-	# wifi's legal channels and power for the country of the timezone.
-	# without it the kernel sticks to the strictest rules, worldwide.
-	zone=$(readlink "$MNT/etc/localtime") zone=${zone#*zoneinfo/}
-	cc=$(awk -v z="$zone" '$3 == z {print $1; exit}' "$MNT/usr/share/zoneinfo/zone.tab")
-	if [[ $cc ]]; then sed -i "s/^#\(WIRELESS_REGDOM=\"$cc\"\)/\1/" "$MNT/etc/conf.d/wireless-regdom"; fi
+	# wifi's legal channels and power for the country. without it the
+	# kernel sticks to the strictest rules, worldwide.
+	sed -i "s/^#\(WIRELESS_REGDOM=\"$CC\"\)/\1/" "$MNT/etc/conf.d/wireless-regdom"
 
 	# moonchild types with the console's keymap too, so the password is
 	# typed the same at the disk prompt and the lock screen. systemd's
 	# own table, as localectl uses: uk -> gb.
-	km=$(sed -n 's/^KEYMAP=//p' "$MNT/etc/vconsole.conf")
-	read -r _ layout model variant _ < <(awk -v k="$km" '$1 == k {print; exit}' \
+	read -r _ layout model variant _ < <(awk -v k="$KEYMAP" '$1 == k {print; exit}' \
 		"$MNT/usr/share/systemd/kbd-model-map") || true
 	if [[ ${layout:-} ]]; then
 		echo "XKB_DEFAULT_LAYOUT=$layout" >> "$MNT/etc/environment"

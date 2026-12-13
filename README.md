@@ -1,46 +1,23 @@
-```
-                                ----      -
-                            ----****------;---
-                       -----******************--- --
-                   ----******###****************||;;------
-               ----****________######******_____ _____;;;;-----
-             --****____        ____________           _____;;;;---
-          ---****__                                        ___;;;;---
-        --*****__                                             \;;;;;;--
-       /***##__                                                |:::::;;\
-      /**###/                               -------------------***##:::;--
-    --***##|      ---------------        ---***********************####::;\
-  /-****####------;;;;;;;;;;;;;;;--------****************************###:::\
-  /*****###;;;;:::::::::::::::::;;;;;;;;***********_________**********###:::\
- /***########::::::__:::::______:::;;;;;;;;*##**___         __**###****####:|
- |***########:::::|  |###|      |::::::;;;;;;#*/              |*####**##*###|
- |**###############--#####--   /*###::::::;;;;|        -------;;;;;######*##|
- |*##########_###########***---***####:::::::::--------;;;;;;;;;;;;;;;:#####|
- \*####**###| |#______**###*********###__:::_:#::;;;;;;:::::::::::;;;::;;##*|
-  \####****##-#|      |**##***********/  ___ |::::::::::::::::::::::::::;;;;/
-  |#####********\    /***#***##*####*/     --::::::::::::::___::::_:::::;;;/
-  |######********----******#########*\   --:::::::::::::::|   ____ |:::::;|
-  |::::::##**************##########***---__:::::::_::::::::----  --#::::::;\
-  /::::::##############*##_____#####***#|  |#::#__ __#::::::###--#####::::;;\
- /:::::::##_____#####_____     \#########--###*/     \#*###_###########:::::|
- |::::::::|     |###/          /#############**\      |**#| |#########::::::|
- \;::::::::-----::::\        --##_########******------*****-##########::::::|
-  \;:::::::::::::::::--------::#| |#######*******************########:::::::/
-  \_::::####:::::::::::::::::::::-##_____#*#####**************#____#:::::::/
-    \########:__:::::::::::::::#____     ____####*#******##____    |::::::_/
-     __######|  ________________             ______________       /::::::/
-       \####**\                                                 --;::::__
-        __##***\                                              --;;:::__
-          ___***----                                        --;::::__
-             __*****--                  ---              ---;;;:___
-               ____***-------    -------;;;-------   ----;;:____
-                   _____*****----;;:::;;;;;;;;;;;;---;;;;___
-                        _______;;:::::::::;;;;;;;;;;_____
-                               _____________________
+<!-- fnord -->
+<div align="center">
 
-```
+<img src="https://capsule-render.vercel.app/api?type=waving&color=0:140a2e,55:3a1f86,100:e2a91b&height=120&section=header&text=auryn&fontSize=64&fontColor=fff1a8&fontAlignY=62&animation=fadeIn" alt="auryn" width="100%">
 
-# auryn
+<img src="assets/auryn.svg" width="260" alt="AURYN: two serpents, each with its teeth in the other's tail. If you can read this, the snakes have finished eating each other. fnord">
+<br>
+
+<img src="https://readme-typing-svg.demolab.com?font=JetBrains+Mono&size=15&pause=1400&color=D16DFF&center=true&vCenter=true&width=640&lines=an+Arch+ISO+goes+in.+a+desktop+comes+out.;five+questions.+one+password.+no+regrets*;474+lines+of+bash+and+a+head+full+of+fnords;written+by+someone+who+should+be+doing+something+else;*some+regrets" alt="five questions, one password, no regrets (some regrets)">
+
+[![test](https://github.com/tslight/auryn/actions/workflows/test.yml/badge.svg)](https://github.com/tslight/auryn/actions/workflows/test.yml)
+![bash](https://img.shields.io/badge/bash-and_only_bash-3a1f86?labelColor=140a2e&logo=gnubash&logoColor=fff1a8)
+![lines](https://img.shields.io/badge/lines-474-e2a91b?labelColor=140a2e)
+![yaml](https://img.shields.io/badge/yaml_in_the_installer-0-e2a91b?labelColor=140a2e)
+![slack](https://img.shields.io/badge/slack-maximal-d16dff?labelColor=140a2e)
+![fnords](https://img.shields.io/badge/fnords-you_can't_see_them-0d1117?labelColor=140a2e)
+![license](https://img.shields.io/badge/license-ISC-3a1f86?labelColor=140a2e)
+![pope](https://img.shields.io/badge/you_are-a_pope-d16dff?labelColor=140a2e)
+
+</div>
 
 > Two serpents, one light and one dark, each with its teeth in the
 > other's tail. Nobody is quite sure which one started it. Nobody ever
@@ -69,6 +46,26 @@ containerise, orchestrate or believe in anything. It copies files and
 runs pacman. Convictions make convicts. Shell scripts make computers. The
 Illuminati, if they exist (they do, and they don't), use Gentoo.
 
+### Who is this for?
+
+Me. Then, in descending order of likelihood: future me, who will have
+forgotten all of this; the VM, which runs it more often than I do; and
+you, by accident, while looking for something better. There *is*
+something better. There are dozens. archinstall has a menu. Some of them
+have logos that aren't two snakes eating each other. This is a local
+installer, for local laptops. There's nothing for you here. We'll have
+no trouble here.
+
+It exists because I reinstalled Arch so many times that typing the same
+forty commands started to feel like a devotional practice, and the only
+cure for a devotional practice is to automate it and then write an
+unreasonably long README about it, which is a different devotional
+practice. This is how religions get started. Ask the SubGenius. Ask
+anyone who has ever said "I'll just write a quick script".
+
+Do one thing and do it adequately, on a good day, in a VM, with the wind
+behind it.
+
 ## Invocation
 
 Boot the Arch ISO under UEFI. No cable? Get online the way the ISO tells
@@ -86,16 +83,95 @@ curl -L https://github.com/tslight/auryn/archive/main.tar.gz | tar xz
 auryn-main/auryn
 ```
 
-auryn asks four questions: a disk, a hostname, a username and a
-password. Add the one it doesn't ask, because you already answered it
-with iwctl, and that makes five. The Law of Fives holds, as it always
-does once you go looking for it, which is the whole trick of the Law of
-Fives. Then it gets on with it. Pull the stick, reboot, type the
-password once (for the disk), and you're in.
+Yes, that's curl into tar into running a stranger's shell script as
+root. I am the stranger. I wouldn't trust me either. [Read it
+first](auryn): it's 474 lines, and a good many of them are comments in
+which I explain myself, which is the same thing as apologising, only
+longer.
+
+<div align="center">
+<img src="assets/install.svg" alt="auryn asking its five questions, and then getting on with it while you put the kettle on">
+<br><sub>a re-enactment, with the real prompts. the real thing takes longer: pacman, unlike this SVG, has to download things</sub>
+</div>
+
+auryn asks five questions: a disk, a hostname, where you are, a
+username and a password. Five. The Law of Fives holds, as it always does
+once you go looking for it, which is the whole trick of the Law of
+Fives. (It used to ask four, and I had to count the wifi password to get
+to five. Eris noticed. Eris always notices.) Then it gets on with it.
+Pull the stick, reboot, type the password once (for the disk), and
+you're in.
+
+### Where you are
+
+A timezone, like `Europe/Berlin`. Tab completes it, so you don't have to
+know how Kolkata is spelled; I didn't. From the timezone's country auryn
+takes everything else:
+
+| | from | Europe/London | Europe/Berlin | Asia/Kolkata |
+|---|---|---|---|---|
+| the clock | the timezone | Europe/London | Europe/Berlin | Asia/Kolkata |
+| keymap | systemd's `kbd-model-map` (what `localectl` uses), else us | uk | de | us |
+| language | English, the country's way where glibc has it, else en_US | en_GB | en_US | en_IN |
+| wifi | the country's channels and power | GB | DE | IN |
+
+It's English everywhere because location isn't language, and I can
+barely manage the one. A German keymap with a British passport, or a
+British keymap on an American MacBook, is what `KEYMAP` and `LOCALE`
+are for (below). The keymap is loaded before the password question, so
+the password you type now is the password the disk prompt expects
+later. I learnt this the way you'd think.
+
+<div align="center"><img src="assets/autologin.png" alt="fnord login: moon (automatic login)"></div>
 
 One password does everything: the disk, you, and root. Every man, woman
 and child is root on their own laptop, which makes every one of you a
-pope. Act accordingly. Excommunicate freely.
+pope. Act accordingly. Excommunicate freely. (In the VM the machine is
+called `fnord` and the user `moon`. If you can't see why that's funny,
+that's the fnord working.)
+
+### Or: the auryn ISO
+
+Too much typing? Me too. The [auryn ISO](https://github.com/tslight/auryn/releases/tag/iso)
+([download](https://github.com/tslight/auryn/releases/download/iso/auryn-x86_64.iso),
+[sha256](https://github.com/tslight/auryn/releases/download/iso/auryn-x86_64.iso.sha256))
+is Arch's own install medium, built from Arch's own recipe on the day,
+with as little changed as I could manage, which, if you've read this
+far, you'll know is a first:
+
+- it boots to a root shell in bash, with the installed system's
+  dotfiles, console font and keyboard (caps lock is escape), so the
+  installer already feels like home. Home, in this case, is a black
+  screen, and a large ascii AURYN, in gold and purple.
+- type `install`. It finds the network: a cable, by itself; no cable, a
+  menu of the wifi networks it can hear, strongest first. Pick one, type
+  its passphrase, done. It remembers it, and so does the installed
+  system. (`wifi` is that menu on its own.)
+- then it runs auryn, which installs the latest of everything from the
+  Arch repos, exactly as above. Nothing on the stick goes stale but the
+  stick.
+
+```sh
+dd if=auryn-x86_64.iso of=/dev/sdX bs=4M oflag=sync status=progress
+```
+
+(Check `/dev/sdX` first. Then check it again. See the next section for
+what happens to people who don't.)
+
+ctrl+c, at any point, stops it. `install` with arguments is still
+coreutils' `install`, because I'm not a monster.
+
+It's a convenience, not a dependency. auryn needs nothing the auryn ISO
+adds: it's written for, and tested on, Arch's own ISO first, with the
+same pacstrap, genfstab and arch-chroot as the installation guide, and
+the same packages from the same repos. If the auryn ISO and Arch's ever
+disagree, Arch's is right and the auryn ISO is the bug.
+
+CI rebuilds it weekly and on every push to main, and only publishes one
+that boots, installs, and passes every check below, which is a higher
+bar than I hold myself to. To build your own, `test/vm iso` does it in a VM
+of Arch's ISO, so you don't even need root; or, as root on Arch with
+archiso, [`iso/build`](iso/build).
 
 ### The disk question
 
@@ -123,7 +199,8 @@ Pick one and it shows you what's on it now (partitions, filesystems,
 labels: that NTFS partition called "Windows" is a hint), then makes you
 type the disk's full path before it touches anything. None of which
 defends against typing the name of the wrong disk with total confidence.
-Nothing does. Only the madman is absolutely sure.
+Nothing does. Only the madman is absolutely sure. I have been that
+madman. Ask my old backups. You can't. That's the point.
 
 ### Knobs
 
@@ -134,8 +211,43 @@ Set them in the environment before running it. All optional.
 | `SWAP`           | `4G`                         | the swapfile's size                                                                          |
 | `KERNEL_ARGS`    |                              | extra kernel command line, e.g. `console=ttyS0`                                              |
 | `PKGCACHE`       |                              | a package cache to read and fill, e.g. on a usb stick, so the next machine downloads nothing |
+| `KEYMAP`         | the country's                | the console keymap, e.g. `us`; moonchild follows it                                          |
+| `LOCALE`         | English, the country's way   | e.g. `de_DE.UTF-8`                                                                           |
 | `MOONCHILD`      | github.com/tslight/moonchild | where moonchild's source lives                                                               |
 | `MOONCHILD_REPO` | its releases                 | where its signed pacman repo lives                                                           |
+
+## What it looks like
+
+Like a black screen, mostly. That's the aesthetic. That's also the
+budget. Here it is booting in the VM: firmware, the disk's password,
+autologin, and then the bits you came for: a terminal,
+[yazi](https://github.com/sxyazi/yazi),
+[bottom](https://github.com/ClementTsang/bottom), and the lock screen,
+which stays black until you type, goes purple while you do, and is gone
+when you get it right.
+
+<div align="center">
+<img src="assets/tour.gif" width="900" alt="the installed system, booting in qemu and being shown around by a script that types about as fast as I do">
+</div>
+
+<table>
+<tr>
+<td><img src="assets/terminal.png" alt="foot, lsd and systemd-analyze"></td>
+<td><img src="assets/yazi.png" alt="yazi in /etc"></td>
+<td><img src="assets/bottom.png" alt="bottom, watching nothing happen"></td>
+</tr>
+<tr>
+<td align="center"><sub>foot. userspace up in 4s, roughly the length of my attention span</sub></td>
+<td align="center"><sub>yazi in <code>/etc</code>, where the bodies are buried</sub></td>
+<td align="center"><sub>bottom, watching nothing happen, very efficiently</sub></td>
+</tr>
+</table>
+
+Down the left is moonchild's bar: workspaces at the top, the windows in
+the middle, the clock at the bottom, because something had to go at the
+bottom and the clock didn't complain. There's no wallpaper. There will
+never be a wallpaper. A wallpaper is an admission that you look at your
+desktop, and I'm not ready to talk about that.
 
 ## What you get
 
@@ -170,7 +282,7 @@ maps can say.
 - nothing listening: no LLMNR, no mDNS. Paranoia is just knowing all the
   facts.
 - wifi allowed every channel and all the power its country permits: the
-  regulatory domain follows the timezone (Europe/London → GB)
+  regulatory domain follows the timezone (Europe/Berlin → DE)
 
 **Memory and speed**
 
@@ -187,6 +299,8 @@ maps can say.
   never hangs, and huge pages only on request on machines under 8GB
 - intel CPUs clock up the moment a task wakes from I/O (`hwp_dynamic_boost`)
 - makepkg builds on every core, not two
+- in the VM it installs 42 packages. This was not planned. Nothing ever
+  is. 23 would have been funnier
 - ssh notices a dead connection within a minute, instead of sitting
   there like a man waiting for a bus that was cancelled in 1987
 - a 100M journal, coredumps cleared after 3 days, no watchdogs, and
@@ -230,17 +344,17 @@ can, though several religions have tried.
   eshell), foot, nvim, tmux, yazi, gtk, and librewolf's prefs
 - librewolf locked down by policy, and the default browser for xdg-open
   and emacs alike
-- British by default: en_GB, a uk keymap, Europe/London. Change
-  [`rootfs/etc/locale.conf`](rootfs/etc/locale.conf),
-  [`vconsole.conf`](rootfs/etc/vconsole.conf) and the `localtime` link
-  to suit your reality tunnel.
-- one keymap everywhere: moonchild takes the console's (uk → gb), so the
-  password types the same at the disk prompt and the lock screen
+- the clock, keymap, language and wifi rules of [where you
+  are](#where-you-are), or of your reality tunnel, if you set `KEYMAP`
+  and `LOCALE`
+- one keymap everywhere: moonchild takes the console's (uk → gb), and so
+  does the disk prompt, so the password types the same at boot and at
+  the lock screen
 - caps lock is escape and the modifiers are where they belong on Apple
   and a few other keyboards ([the hwdb](rootfs/etc/udev/hwdb.d/90-sc-kbd.hwdb))
 - moonchild from its own signed pacman repo, so it updates with
-  `pacman -Syu`. Until the repo's key is in rootfs (below), or if the
-  repo is down, auryn builds it from source instead.
+  `pacman -Syu`. If the repo is down, auryn builds it from source
+  instead, and tells you, sheepishly.
 
 ## Logging in, and out
 
@@ -279,7 +393,8 @@ How it knows which is which:
 
 The classic autologin hole is a desktop that dies and leaves a logged-in
 shell, or a getty that logs you straight back in. This design exists to
-close both.
+close both. I know about both because I've fallen down both. The tests
+below are what scar tissue looks like when it's written in bash.
 
 Quit to the shell and walk away, though, and it's an open console: a
 bare tty has no swayidle, so nothing locks it for you. `vlock -a`
@@ -329,6 +444,7 @@ they'd want you to think, but in this case it also happens to be true.
 | [`rootfs/`](rootfs)          | copied onto the new system before pacstrap                                                                         |
 | [`machines/`](machines)      | `machines/<model>/` copied after `rootfs/`, onto the machine whose firmware says it's `<model>` (`/sys/class/dmi/id/product_name`) |
 | [`home/`](home)              | copied into the new user's home                                                                                    |
+| [`iso/`](iso)                | the auryn ISO: `build`, and what it adds to Arch's: root's login and `install`, the greeting, the wifi menu       |
 | [`test/vm`](test/vm)         | runs auryn in qemu and checks the result                                                                           |
 | [`test/checks`](test/checks) | what gets checked, run as root inside the installed system                                                         |
 | [`survey`](survey)           | read-only report on a running system: packages, services, and every file in /etc that has drifted from its package |
@@ -389,7 +505,10 @@ labelled `gpg`.)
 ## Testing
 
 Belief is the death of intelligence. So nothing here is believed. It's
-installed into a VM and looked at, every time.
+installed into a VM and looked at, every time. I don't trust my code, and
+after reading it, neither should you; but the VM has read it more times
+than either of us, and it has stopped complaining. That's either a good
+sign, or it's given up on me too.
 
 | command | what |
 |---|---|
@@ -398,13 +517,17 @@ installed into a VM and looked at, every time.
 | `test/vm check` | boot, unlock, log in as the user, then run `test/checks` as root, ending with the login attacks; then two more boots for sysrq e and i |
 | `MOONCHILD_SRC=~/src/moonchild test/vm check` | the same, with that checkout's moonchild built and swapped in: moonchild tested before it's pushed |
 | `test/vm look` | boot it in a window, already unlocked |
+| `test/vm iso` | build the auryn ISO, inside Arch's |
+| `ISO=auryn test/vm` | all of the above from the auryn ISO, after [`test/isochecks`](test/isochecks) on it, wired and with no network at all |
+| `ISO=auryn test/vm offline` | just the boot with no network, where `install` must find wifi |
 
-It's unattended. It boots the latest Arch ISO under UEFI with a serial
+It's unattended. It boots the latest Arch ISO, Arch's own, under UEFI with a serial
 console, shares this working tree over 9p, plants a saved wifi network
 on the ISO, and types auryn's answers for it. It also adds a 2G decoy
 disk that auryn had better refuse.
 
-It needs `qemu-desktop`, `edk2-ovmf` and `passt`. The ISO, disks and logs
+It needs `qemu-desktop` and `edk2-ovmf`, and `passt` if you have it:
+without it qemu's own network does, slowly. The ISO, disks and logs
 live in `~/.cache/auryn`, along with `pkg/`, a package cache shared by
 every run, so each package is downloaded once. `MEM=`, `CPUS=` and
 `DISKSIZE=` to taste.
@@ -413,23 +536,140 @@ GitHub runs the same on every push and pull request, and weekly, since
 Arch moves on even when auryn doesn't
 ([`.github/workflows/test.yml`](.github/workflows/test.yml)). It
 shellchecks every script, then runs `test/vm` whole in an `archlinux`
-container with the runner's KVM passed in. If it fails, the VM's logs
-are attached to the run.
+container with the runner's KVM passed in. Alongside, it builds the
+auryn ISO and runs `ISO=auryn test/vm` on it, and publishes it only if
+that passes. If either fails, the VM's logs are attached to the run.
+
+The ISO's wifi menu is tested against real wifi, of a sort: the kernel's
+`mac80211_hwsim` fakes two radios that can only hear each other, and iwd
+makes one of them an access point. Wrong passphrase, right passphrase,
+and a boot with no network at all, where `install` has to offer the
+wifi itself. Simulated radios, simulated network, simulated competence. Two
+out of three are real enough for the tests.
 
 ## Caveats
 
 - The disk is wiped. All of it. That's the point. Kallisti.
-- A `KEYMAP` that systemd's `kbd-model-map` doesn't know leaves moonchild
-  on its default (us), and the password then types differently at the
-  disk prompt and the lock screen. uk, us, de, fr, jp106, dvorak and
-  friends are fine.
+- A `KEYMAP` you set that systemd's `kbd-model-map` doesn't know leaves
+  moonchild on its default (us), and the password then types differently
+  at the disk prompt and the lock screen. uk, us, de, fr, jp106, dvorak
+  and friends are fine, and one auryn picks itself always is.
+- Korea and Romania get a us keymap: systemd knows their layouts, but
+  the console has no keymap of that name. `KEYMAP=` fixes it. Sorry. I'd
+  fix it properly, but that would mean writing keymaps, and I can barely
+  write bash.
 - UEFI only. If your machine boots BIOS, it's older than some of the
   people reading this, and it has earned its rest.
+- It's tuned for the four laptops I own, a sample size that would get a
+  statistician sectioned. It will work on yours the way a horoscope
+  works on yours.
 - Everything in this README is true, except the parts that aren't. Which
   parts are which is left as an exercise for the reader. That's what the
   VM is for.
 
+## The Pantheon
+
+auryn is held together by bash, spite, and confidence borrowed from
+better people. Lest we forget:
+
+<table>
+<tr>
+<td width="50%" align="center">
+<img src="https://raw.githubusercontent.com/tinyopsec/tinyopsec/main/assets/terry.gif" width="190" alt="Terry A. Davis">
+<br><sub>gif via <a href="https://github.com/tinyopsec">tinyopsec</a></sub>
+</td>
+<td width="50%">
+
+**Terry A. Davis** (1969–2018) wrote TempleOS alone: the kernel, the
+compiler, the language (HolyC), the editor, the games, the hymns.
+640x480, 16 colours, no networking, on purpose. auryn is a bash script
+that calls *other people's* programs, by someone who has never once been
+spoken to by God, and only grudgingly by the compiler. Know your place.
+I know mine. It's in a VM.
+
+</td>
+</tr>
+<tr>
+<td align="center"><img src="assets/templeos.png" width="320" alt="TempleOS, in all sixteen of its colours"></td>
+<td align="center"><img src="assets/god.svg" width="100%" alt="God says: fnord"></td>
+</tr>
+<tr>
+<td width="50%">
+
+**Slackware**: one man, Patrick Volkerding, since 1993, still declining
+to resolve your dependencies for you, on principle. Named after Slack,
+which J.R. "Bob" Dobbs and the Church of the SubGenius would like you to
+have, and which is mostly not having to do things. auryn salutes this,
+and then resolves dependencies anyway, with pacman, out of cowardice.
+Bob is not pictured. Bob has lawyers. The lawyers have more Slack than
+I do.
+
+</td>
+<td align="center"><img src="assets/chao.svg" width="160" alt="the Sacred Chao, the hodge and the podge, spinning"><br><sub>the Sacred Chao: hodge, podge, apple. it spins. so do I</sub></td>
+</tr>
+<tr>
+<td align="center"><img src="assets/mandala.gif" width="230" alt="a mandala from the Principia Discordia"><br><sub>from the Principia Discordia, which is in the public domain, because of course it is</sub></td>
+<td width="50%">
+
+**Discordia**, by way of **Robert Anton Wilson**, who taught a
+generation that the map is not the territory, that every belief is a
+reality tunnel, and that the fnords are in the places you don't look.
+Most of this README is him, spread thinly over a shell script. Any
+wisdom is his. Any bugs are mine. Any bugs that turn out to be wisdom
+are Eris's, and she'll want them back.
+
+</td>
+</tr>
+<tr>
+<td width="50%">
+
+**The Neverending Story**, for the name, the amulet, the Nothing, and a
+lifelong suspicion that a stolen book beats a bought one. And
+**suckless**, **9front** and every other small, stubborn, faintly
+unhinged project that ever said no to a feature request and meant it.
+I've never said no to a feature request. I've never *had* a feature
+request. One day.
+
+</td>
+<td align="center"><img src="assets/kallisti.png" width="110" alt="the golden apple of discord: to the prettiest one. that's you, probably"><br><sub>ΚΑΛΛΙΣΤΙ: to the prettiest one</sub></td>
+</tr>
+</table>
+
+### Where the pictures came from
+
+- AURYN, the installer's terminal and the oracle were drawn for this
+  repo, in python (which isn't bash, so the scripts live elsewhere, like
+  a relative nobody talks about), and are ISC like everything else
+- the screenshots and the tour are auryn's own VM, through qemu's
+  monitor
+- the ascii AURYN that greets you on the ISO is traced from
+  [AURYN](https://commons.wikimedia.org/wiki/File:AURYN.png) by Ariel,
+  CC BY-SA 3.0, and so is CC BY-SA 3.0 itself
+- Terry's gif is hotlinked from
+  [tinyopsec](https://github.com/tinyopsec/tinyopsec)
+- the TempleOS screenshot, the Sacred Chao (Trent Buck, modified by
+  AnonMoos), the Principia Discordia mandala and the apple of discord
+  are public domain, from Wikimedia Commons
+- the wave and the typing are
+  [capsule-render](https://github.com/kyechan99/capsule-render) and
+  [readme-typing-svg](https://github.com/DenverCoder1/readme-typing-svg).
+  The layout is lifted from [nwm](https://github.com/tinyopsec/nwm),
+  which is the most honest thing in this file
+
+---
+
+<div align="center">
+
 Think for yourself, schmuck. And if you can't, at least read the script
 before you run it as root. It's short, and that's not a coincidence.
+It's a cry for help.
 
 *Hail Eris. All hail Discordia. Fnord.*
+
+<sub>no animals were harmed in the making of this installer. two snakes
+are eating each other, but they started it</sub>
+
+<img src="https://capsule-render.vercel.app/api?type=waving&color=0:e2a91b,45:3a1f86,100:140a2e&height=90&section=footer" alt="" width="100%">
+
+</div>
+<!-- fnord -->

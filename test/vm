@@ -5,6 +5,12 @@
 #   test/vm check     boot the installed disk, unlock, log in, look around
 #   test/vm look      boot the installed disk in a window, unlocked for you
 #   test/vm           install, then check
+#   test/vm iso       build the auryn ISO (iso/build), in the Arch ISO
+#   test/vm offline   boot the auryn ISO with no network: tty1 offers wifi
+#
+# ISO=auryn uses the auryn ISO, built by test/vm iso, instead of Arch's:
+# install, check and all then run test/isochecks on it first, and all
+# boots it offline too.
 #
 # The ISO's kernel is booted directly (still UEFI, via OVMF) so it can be
 # given a serial console, which this script types into. The repo is shared
@@ -43,7 +49,13 @@ PASSWORD='hail eris 23'
 # real network: checks auryn carries it over
 WIFI=aurynwifi WIFIPASS=fnordfnord
 
-ISO=$CACHE/archlinux-x86_64.iso DISK=$CACHE/disk.qcow2 VARS=$CACHE/vars.fd
+ARCHISO=$CACHE/archlinux-x86_64.iso AURYNISO=$CACHE/auryn-x86_64.iso
+case ${ISO:-arch} in
+	arch)  ISO=$ARCHISO ;;
+	auryn) ISO=$AURYNISO ;;
+	*)     echo "vm: ISO is arch or auryn" >&2; exit 1 ;;
+esac
+DISK=$CACHE/disk.qcow2 VARS=$CACHE/vars.fd
 PKG=$CACHE/pkg # packages, kept between runs: delete it to start over
 LOG='' IN='' QEMU=''
 
@@ -63,11 +75,13 @@ deps() {
 }
 
 sum() { [[ -f $1 ]] && sha256sum < "$1" | cut -d' ' -f1; }
+ours() { [[ $ISO == "$AURYNISO" ]]; }
 
-# latest ISO, checked against the mirror's sums; offline, use what we have
+# latest ISO, checked against the mirror's sums; offline, use what we have.
+# the auryn ISO is whatever test/vm iso last built.
 iso() {
 	local sums want
-	if sums=$(curl -sf "$MIRROR/sha256sums.txt"); then
+	if ! ours && sums=$(curl -sf "$MIRROR/sha256sums.txt"); then
 		want=$(awk '/archlinux-x86_64\.iso$/{print $1}' <<< "$sums")
 		if [[ $(sum "$ISO") != "$want" ]]; then
 			say "downloading the Arch ISO"
@@ -76,7 +90,7 @@ iso() {
 			mv "$ISO.part" "$ISO"
 		fi
 	fi
-	[[ -f $ISO ]] || die "no ISO and can't download one"
+	[[ -f $ISO ]] || die "no ISO$(ours && echo ": test/vm iso builds it") and can't download one"
 	bsdtar -xOf "$ISO" arch/boot/x86_64/vmlinuz-linux > "$CACHE/vmlinuz"
 	bsdtar -xOf "$ISO" arch/boot/x86_64/initramfs-linux.img > "$CACHE/initramfs"
 }
@@ -89,7 +103,8 @@ isoargs() { # the ISO's own kernel options, which say where to find it
 # disk boots first whatever the firmware's variables say, and the nic has
 # no boot rom: the firmware never tries the network.
 start() { # start <name> <qemu args...>
-	local name=$1; shift
+	local name=$1 nic=(-netdev "$NET,id=net" -device "virtio-net-pci,netdev=net,romfile="); shift
+	[[ $NET == none ]] && nic=(-nic none)
 	LOG=$CACHE/$name.log IN=$CACHE/$name.in
 	rm -f "$IN"; mkfifo "$IN"; : > "$LOG"
 	exec 3<>"$IN"
@@ -98,8 +113,7 @@ start() { # start <name> <qemu args...>
 		-drive if=pflash,format=raw,file="$VARS" \
 		-drive if=none,id=disk,format=qcow2,discard=unmap,file="$DISK" \
 		-device virtio-blk-pci,drive=disk,bootindex=1 \
-		-netdev "$NET",id=net -device virtio-net-pci,netdev=net,romfile= \
-		-serial stdio -monitor "$MONITOR" -no-reboot "$@" <&3 >"$LOG" 2>&1 &
+		"${nic[@]}" -serial stdio -monitor "$MONITOR" -no-reboot "$@" <&3 >"$LOG" 2>&1 &
 	QEMU=$!
 	MARK=0
 	say "$name: following $LOG"
@@ -134,6 +148,71 @@ stop() { # wait for the guest to power off
 	rm -f "$IN"
 }
 
+# test/isochecks, on the auryn ISO, logged in as root on the serial line
+isochecks() { # isochecks [offline]
+	send "mount --mkdir -t 9p -o trans=virtio,ro auryn /root/src && /root/src/test/isochecks /root/src ${1:-}"
+	expect 'ISOCHECKS-(OK|FAILED)' 600
+	if grep -qa ISOCHECKS-FAILED < <(tail -c +"$((MARK + 1))" "$LOG"); then
+		send poweroff
+		stop || :
+		die "the auryn ISO: $(tail -c +"$((MARK + 1))" "$LOG" | clean | grep -a '^FAIL:' | paste -sd' ')"
+	fi
+}
+
+# the auryn ISO with no cable and no wifi, until a radio turns up
+offline() {
+	ours || die "offline is for the auryn ISO: ISO=auryn test/vm offline"
+	iso
+	local NET=none DISK=$CACHE/offline.qcow2 VARS=$CACHE/offline-vars.fd
+	qemu-img create -qf qcow2 "$DISK" 1G
+	cp "$OVMF/OVMF_VARS.4m.fd" "$VARS"
+	start offline -display none -cdrom "$ISO" \
+		-kernel "$CACHE/vmlinuz" -initrd "$CACHE/initramfs" \
+		-append "$(isoargs) console=ttyS0" \
+		-virtfs local,path="$REPO",mount_tag=auryn,security_model=none,readonly=on
+	expect 'archiso login:' 300
+	send root
+	expect 'archiso' 60
+	isochecks offline
+	send poweroff
+	stop
+	say "offline: ok"
+}
+
+# the auryn ISO, built in Arch's: mkarchiso wants root, and in there it
+# has it. its packages come through the shared cache, the ISO out over 9p
+build() {
+	local ISO=$ARCHISO DISK=$CACHE/build.qcow2 VARS=$CACHE/build-vars.fd MEM=4G rc
+	iso
+	say "building the auryn ISO"
+	rm -rf "$CACHE/out" "$DISK"
+	mkdir -p "$CACHE/out"
+	chmod 0777 "$CACHE/out"
+	qemu-img create -qf qcow2 "$DISK" 20G
+	cp "$OVMF/OVMF_VARS.4m.fd" "$VARS"
+	start build -display none -cdrom "$ISO" \
+		-kernel "$CACHE/vmlinuz" -initrd "$CACHE/initramfs" \
+		-append "$(isoargs) console=ttyS0" \
+		-virtfs local,path="$REPO",mount_tag=auryn,security_model=none,readonly=on \
+		-virtfs local,path="$PKG",mount_tag=pkg,security_model=none \
+		-virtfs local,path="$CACHE/out",mount_tag=out,security_model=none
+	expect 'archiso login:' 300
+	send root
+	expect 'archiso' 60
+	# archiso before the shared cache goes over pacman's: plain pacman
+	# downloads as alpm, and can't chown a 9p directory to it. pacstrap,
+	# which is what mkarchiso uses, can
+	send "systemctl start pacman-init.service && pacman -Sy --noconfirm --needed archiso && mount --mkdir -t 9p -o trans=virtio auryn /root/auryn && mount -t 9p -o trans=virtio,msize=1048576 pkg /var/cache/pacman/pkg && mount --mkdir -t 9p -o trans=virtio,msize=1048576 out /root/out && mkfs.ext4 -q /dev/vda && mount --mkdir /dev/vda /work && /root/auryn/iso/build /work /root/out; echo BUILD-\$?-DONE"
+	expect 'BUILD-[0-9]+-DONE' 5400
+	rc=$(tail -c +"$((MARK + 1))" "$LOG" | grep -aoE 'BUILD-[0-9]+-DONE' | tail -1 | tr -dc 0-9)
+	send poweroff
+	stop
+	(( rc == 0 )) || die "the build failed ($rc), see $LOG"
+	mv "$CACHE"/out/auryn-*.iso "$AURYNISO"
+	rm -rf "$CACHE/out" "$DISK" "$VARS"
+	say "iso: $AURYNISO"
+}
+
 fresh() {
 	iso
 	say "fresh disk and firmware vars"
@@ -157,10 +236,11 @@ fresh() {
 	expect 'archiso login:' 300
 	send root
 	expect 'archiso' 60
+	if ours; then isochecks; fi
 	send "install -d -m 0700 /var/lib/iwd && printf '[Security]\\nPassphrase=$WIFIPASS\\n' > /var/lib/iwd/$WIFI.psk"
 	# answers: first disk, hostname, user, password twice, the disk name
 	# to confirm, and no to rebooting
-	send "mount --mkdir -t 9p -o trans=virtio auryn /root/auryn && mount --mkdir -t 9p -o trans=virtio,msize=1048576 pkg /root/pkg && printf '%s\n' 1 $HOST $USERNAME '$PASSWORD' '$PASSWORD' /dev/vda n | KERNEL_ARGS=console=ttyS0 PKGCACHE=/root/pkg /root/auryn/auryn; echo AURYN-\$?-DONE"
+	send "mount --mkdir -t 9p -o trans=virtio auryn /root/auryn && mount --mkdir -t 9p -o trans=virtio,msize=1048576 pkg /root/pkg && printf '%s\n' 1 $HOST Europe/Berlin $USERNAME '$PASSWORD' '$PASSWORD' /dev/vda n | KERNEL_ARGS=console=ttyS0 PKGCACHE=/root/pkg /root/auryn/auryn; echo AURYN-\$?-DONE"
 	expect 'AURYN-[0-9]+-DONE' 5400
 	local rc
 	rc=$(tail -c +"$((MARK + 1))" "$LOG" | grep -aoE 'AURYN-[0-9]+-DONE' | tail -1 | tr -dc 0-9)
@@ -170,6 +250,9 @@ fresh() {
 	grep -qa 'not /dev/vdb: 2G is too small' "$LOG" || die "auryn offered the small disk"
 	grep -qa '1) /dev/vda' "$LOG" || die "auryn didn't offer /dev/vda first"
 	grep -qa 'settings for this MacBookAir6,1' "$LOG" || die "auryn didn't see the macbook air"
+	# auryn's ERR trap says "auryn: line N: ..." (in colour, so unanchored).
+	# anywhere, even in a subshell the install survived, it's a bug
+	! grep -qa 'auryn: line [0-9]' "$LOG" || die "auryn hit an error: $(clean < "$LOG" | grep -a 'auryn: line [0-9]' | head -1)"
 	say "install: ok"
 }
 
@@ -274,6 +357,8 @@ case ${1:-all} in
 	install) fresh ;;
 	check)   check ;;
 	look)    look ;;
-	all)     fresh; check ;;
+	all)     if ours; then offline; fi; fresh; check ;;
+	iso)     build ;;
+	offline) offline ;;
 	*)       sed -n '2,/^$/s/^# \{0,1\}//p' "$0"; exit 1 ;;
 esac

@@ -1,0 +1,48 @@
+#!/usr/bin/env bash
+# build: the auryn ISO. Arch's own install medium (archiso's releng
+# profile, as it is on the day), changed only where it has to be:
+#
+#   - root's shell is bash, with the installed system's dotfiles, console
+#     font and keyboard (caps lock is escape), not zsh
+#   - install, typed at that shell, gets online (a cable by itself, wifi
+#     from a menu) and runs auryn, which installs from the Arch repos as
+#     ever. with arguments it's still coreutils' install
+#   - auryn, and everything it reads, is in /root/auryn
+#
+#   iso/build <workdir> <outdir>   as root, on Arch, with archiso
+#
+# test/vm iso does this in a VM, so building needs no root here.
+
+set -Eeuo pipefail
+trap 'echo "build: line $LINENO: $BASH_COMMAND" >&2' ERR
+
+DIR=$(cd "$(dirname "$0")/.." && pwd)
+WORK=${1:?usage: iso/build <workdir> <outdir>}
+OUT=${2:?usage: iso/build <workdir> <outdir>}
+P=$WORK/profile R=$WORK/profile/airootfs
+
+rm -rf "$P" "$WORK/work"
+mkdir -p "$WORK"
+cp -R /usr/share/archiso/configs/releng "$P"
+
+# bash, as on the installed system
+sed -i 's#:/usr/bin/zsh$#:/usr/bin/bash#' "$R/etc/passwd"
+rm "$R/root/.zlogin"
+cp "$DIR"/home/{.bashrc,.alias,.inputrc} "$R/root/"
+cp "$DIR/rootfs/etc/vconsole.conf" "$R/etc/"
+mkdir -p "$R/etc/udev/hwdb.d"
+cp "$DIR"/rootfs/etc/udev/hwdb.d/* "$R/etc/udev/hwdb.d/"
+cp -R "$DIR/iso/airootfs/." "$R/"
+
+mkdir "$R/root/auryn"
+cp -R "$DIR"/{auryn,packages,rootfs,machines,home,survey,LICENSE} "$R/root/auryn/"
+
+# its name, and what must stay executable
+sed -i -e 's/^iso_name=.*/iso_name="auryn"/' -e 's/ARCH_/AURYN_/' \
+	-e 's|^iso_publisher=.*|iso_publisher="auryn <https://github.com/tslight/auryn>"|' \
+	-e 's|^iso_application=.*|iso_application="auryn: Arch, to a moonchild desktop"|' \
+	-e 's|^file_permissions=(|&\n  ["/root/auryn/auryn"]="0:0:755"\n  ["/root/auryn/survey"]="0:0:755"\n  ["/usr/local/bin/wifi"]="0:0:755"|' \
+	"$P/profiledef.sh"
+grep -q '"/usr/local/bin/wifi"' "$P/profiledef.sh" || { echo "build: releng's profiledef has changed" >&2; exit 1; }
+
+mkarchiso -r -w "$WORK/work" -o "$OUT" "$P"

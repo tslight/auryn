@@ -1,0 +1,48 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 150" width="640" height="150" role="img" aria-label="God says: fnord. Wording varies. In memory of Terry A. Davis.">
+<style>
+  text { font: bold 26px "Terminus", "DejaVu Sans Mono", ui-monospace, monospace; opacity: 0; }
+  .bar { font-size: 14px; opacity: 1; }
+  .cur { animation: blink .5s step-end infinite; }
+  @keyframes blink { 50% { opacity: 0 } }
+    .w0 { animation: w0 25.6s step-end infinite } @keyframes w0 { 0% { opacity: 0 } 0.000% { opacity: 1 } 6.250% { opacity: 0 } }
+  .w1 { animation: w1 25.6s step-end infinite } @keyframes w1 { 0% { opacity: 0 } 6.250% { opacity: 1 } 12.500% { opacity: 0 } }
+  .w2 { animation: w2 25.6s step-end infinite } @keyframes w2 { 0% { opacity: 0 } 12.500% { opacity: 1 } 18.750% { opacity: 0 } }
+  .w3 { animation: w3 25.6s step-end infinite } @keyframes w3 { 0% { opacity: 0 } 18.750% { opacity: 1 } 25.000% { opacity: 0 } }
+  .w4 { animation: w4 25.6s step-end infinite } @keyframes w4 { 0% { opacity: 0 } 25.000% { opacity: 1 } 31.250% { opacity: 0 } }
+  .w5 { animation: w5 25.6s step-end infinite } @keyframes w5 { 0% { opacity: 0 } 31.250% { opacity: 1 } 37.500% { opacity: 0 } }
+  .w6 { animation: w6 25.6s step-end infinite } @keyframes w6 { 0% { opacity: 0 } 37.500% { opacity: 1 } 43.750% { opacity: 0 } }
+  .w7 { animation: w7 25.6s step-end infinite } @keyframes w7 { 0% { opacity: 0 } 43.750% { opacity: 1 } 50.000% { opacity: 0 } }
+  .w8 { animation: w8 25.6s step-end infinite } @keyframes w8 { 0% { opacity: 0 } 50.000% { opacity: 1 } 56.250% { opacity: 0 } }
+  .w9 { animation: w9 25.6s step-end infinite } @keyframes w9 { 0% { opacity: 0 } 56.250% { opacity: 1 } 62.500% { opacity: 0 } }
+  .w10 { animation: w10 25.6s step-end infinite } @keyframes w10 { 0% { opacity: 0 } 62.500% { opacity: 1 } 68.750% { opacity: 0 } }
+  .w11 { animation: w11 25.6s step-end infinite } @keyframes w11 { 0% { opacity: 0 } 68.750% { opacity: 1 } 75.000% { opacity: 0 } }
+  .w12 { animation: w12 25.6s step-end infinite } @keyframes w12 { 0% { opacity: 0 } 75.000% { opacity: 1 } 81.250% { opacity: 0 } }
+  .w13 { animation: w13 25.6s step-end infinite } @keyframes w13 { 0% { opacity: 0 } 81.250% { opacity: 1 } 87.500% { opacity: 0 } }
+  .w14 { animation: w14 25.6s step-end infinite } @keyframes w14 { 0% { opacity: 0 } 87.500% { opacity: 1 } 93.750% { opacity: 0 } }
+  .w15 { animation: w15 25.6s step-end infinite } @keyframes w15 { 0% { opacity: 0 } 93.750% { opacity: 1 } 100.000% { opacity: 0 } }
+  @media (prefers-reduced-motion: reduce) { text { animation: none !important; } .w0 { opacity: 1; } }
+</style>
+<rect width="640" height="150" fill="#FFFFFF"/>
+<rect x="3" y="3" width="634" height="144" fill="none" stroke="#0000AA" stroke-width="6" stroke-dasharray="14 4"/>
+<rect x="0" y="0" width="640" height="24" fill="#0000AA"/>
+<text class="bar" x="10" y="17" fill="#FFFFFF">God says... (press F7 for another word)</text>
+<text class="bar" x="630" y="17" fill="#FFFF55" text-anchor="end">[X]</text>
+<text class="bar" x="18" y="52" fill="#000000">C:/Home/Oracle.HC  ·  words chosen by the RNG, which is to say Eris</text>
+<text class="w0" x="320.0" y="102" fill="#AA0000" text-anchor="middle">fnord</text>
+<text class="w1" x="320.0" y="102" fill="#AA00AA" text-anchor="middle">kallisti</text>
+<text class="w2" x="320.0" y="102" fill="#0000AA" text-anchor="middle">23 skidoo</text>
+<text class="w3" x="320.0" y="102" fill="#00AA00" text-anchor="middle">five tons of flax</text>
+<text class="w4" x="320.0" y="102" fill="#AA5500" text-anchor="middle">hail eris</text>
+<text class="w5" x="320.0" y="102" fill="#00AAAA" text-anchor="middle">slack</text>
+<text class="w6" x="320.0" y="102" fill="#5555FF" text-anchor="middle">everyone is a pope</text>
+<text class="w7" x="320.0" y="102" fill="#AA0000" text-anchor="middle">immanentize the eschaton</text>
+<text class="w8" x="320.0" y="102" fill="#00AA00" text-anchor="middle">think for yourself, schmuck</text>
+<text class="w9" x="320.0" y="102" fill="#AA00AA" text-anchor="middle">the nothing is a feature</text>
+<text class="w10" x="320.0" y="102" fill="#0000AA" text-anchor="middle">640x480 16 colors</text>
+<text class="w11" x="320.0" y="102" fill="#AA5500" text-anchor="middle">do what you wish</text>
+<text class="w12" x="320.0" y="102" fill="#00AAAA" text-anchor="middle">ewige blumenkraft</text>
+<text class="w13" x="320.0" y="102" fill="#AA0000" text-anchor="middle">read the goddamn src</text>
+<text class="w14" x="320.0" y="102" fill="#5555FF" text-anchor="middle">no tangling</text>
+<text class="w15" x="320.0" y="102" fill="#00AA00" text-anchor="middle">bash is a sacrament</text>
+<rect class="cur" x="312.0" y="116" width="16" height="4" fill="#AA0000"/>
+</svg>

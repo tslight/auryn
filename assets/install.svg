@@ -1,0 +1,80 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 740 563" width="740" height="563" role="img" aria-label="auryn installing: five questions, then it gets on with it">
+<style>
+  text { font: 14px ui-monospace, "DejaVu Sans Mono", Menlo, Consolas, monospace; fill: #c9d1d9; }
+  .ps { fill: #ff5c8a; font-weight: bold; }
+  .say { fill: #d16dff; font-weight: bold; }
+  .dim { fill: #7d8590; }
+  .typed { fill: #ffffff; }
+    @keyframes l0 { 0%, 1.600% { opacity: 0 } 1.602%, 99% { opacity: 1 } 100% { opacity: 0 } } .l0 { animation: l0 37.51s step-end infinite }
+  @keyframes c0 { 0%, 2.266% { transform: translateX(0); animation-timing-function: steps(33, end) } 7.106%, 100% { transform: translateX(280.2px) } } .c0 { animation: c0 37.51s linear infinite }
+  @keyframes l1 { 0%, 9.505% { opacity: 0 } 9.508%, 99% { opacity: 1 } 100% { opacity: 0 } } .l1 { animation: l1 37.51s step-end infinite }
+  @keyframes c1 { 0%, 10.172% { transform: translateX(0); animation-timing-function: steps(16, end) } 12.518%, 100% { transform: translateX(136.9px) } } .c1 { animation: c1 37.51s linear infinite }
+  @keyframes l2 { 0%, 14.385% { opacity: 0 } 14.387%, 99% { opacity: 1 } 100% { opacity: 0 } } .l2 { animation: l2 37.51s step-end infinite }
+  @keyframes c2 { 0%, 15.051% { transform: translateX(0); animation-timing-function: steps(61, end) } 23.997%, 100% { transform: translateX(516.2px) } } .c2 { animation: c2 37.51s linear infinite }
+  @keyframes l3 { 0%, 25.597% { opacity: 0 } 25.599%, 99% { opacity: 1 } 100% { opacity: 0 } } .l3 { animation: l3 37.51s step-end infinite }
+  @keyframes c3 { 0%, 26.263% { transform: translateX(0); animation-timing-function: steps(16, end) } 28.610%, 100% { transform: translateX(136.9px) } } .c3 { animation: c3 37.51s linear infinite }
+  @keyframes l4 { 0%, 31.009% { opacity: 0 } 31.012%, 99% { opacity: 1 } 100% { opacity: 0 } } .l4 { animation: l4 37.51s step-end infinite }
+  @keyframes l5 { 0%, 31.809% { opacity: 0 } 31.812%, 99% { opacity: 1 } 100% { opacity: 0 } } .l5 { animation: l5 37.51s step-end infinite }
+  @keyframes l6 { 0%, 32.342% { opacity: 0 } 32.345%, 99% { opacity: 1 } 100% { opacity: 0 } } .l6 { animation: l6 37.51s step-end infinite }
+  @keyframes l7 { 0%, 34.475% { opacity: 0 } 34.478%, 99% { opacity: 1 } 100% { opacity: 0 } } .l7 { animation: l7 37.51s step-end infinite }
+  @keyframes c7 { 0%, 35.142% { transform: translateX(0); animation-timing-function: steps(1, end) } 35.289%, 100% { transform: translateX(10.4px) } } .c7 { animation: c7 37.51s linear infinite }
+  @keyframes l8 { 0%, 36.355% { opacity: 0 } 36.358%, 99% { opacity: 1 } 100% { opacity: 0 } } .l8 { animation: l8 37.51s step-end infinite }
+  @keyframes l9 { 0%, 37.422% { opacity: 0 } 37.424%, 99% { opacity: 1 } 100% { opacity: 0 } } .l9 { animation: l9 37.51s step-end infinite }
+  @keyframes c9 { 0%, 38.088% { transform: translateX(0); animation-timing-function: steps(5, end) } 38.821%, 100% { transform: translateX(44.1px) } } .c9 { animation: c9 37.51s linear infinite }
+  @keyframes l10 { 0%, 39.888% { opacity: 0 } 39.891%, 99% { opacity: 1 } 100% { opacity: 0 } } .l10 { animation: l10 37.51s step-end infinite }
+  @keyframes c10 { 0%, 40.555% { transform: translateX(0); animation-timing-function: steps(13, end) } 42.461%, 100% { transform: translateX(111.6px) } } .c10 { animation: c10 37.51s linear infinite }
+  @keyframes l11 { 0%, 42.994% { opacity: 0 } 42.997%, 99% { opacity: 1 } 100% { opacity: 0 } } .l11 { animation: l11 37.51s step-end infinite }
+  @keyframes l12 { 0%, 44.061% { opacity: 0 } 44.063%, 99% { opacity: 1 } 100% { opacity: 0 } } .l12 { animation: l12 37.51s step-end infinite }
+  @keyframes l13 { 0%, 45.127% { opacity: 0 } 45.130%, 99% { opacity: 1 } 100% { opacity: 0 } } .l13 { animation: l13 37.51s step-end infinite }
+  @keyframes c13 { 0%, 45.794% { transform: translateX(0); animation-timing-function: steps(4, end) } 46.380%, 100% { transform: translateX(35.7px) } } .c13 { animation: c13 37.51s linear infinite }
+  @keyframes l14 { 0%, 47.714% { opacity: 0 } 47.716%, 99% { opacity: 1 } 100% { opacity: 0 } } .l14 { animation: l14 37.51s step-end infinite }
+  @keyframes l15 { 0%, 50.380% { opacity: 0 } 50.383%, 99% { opacity: 1 } 100% { opacity: 0 } } .l15 { animation: l15 37.51s step-end infinite }
+  @keyframes l16 { 0%, 51.980% { opacity: 0 } 51.982%, 99% { opacity: 1 } 100% { opacity: 0 } } .l16 { animation: l16 37.51s step-end infinite }
+  @keyframes l17 { 0%, 52.246% { opacity: 0 } 52.249%, 99% { opacity: 1 } 100% { opacity: 0 } } .l17 { animation: l17 37.51s step-end infinite }
+  @keyframes l18 { 0%, 53.846% { opacity: 0 } 53.849%, 99% { opacity: 1 } 100% { opacity: 0 } } .l18 { animation: l18 37.51s step-end infinite }
+  @keyframes c18 { 0%, 54.513% { transform: translateX(0); animation-timing-function: steps(12, end) } 56.272%, 100% { transform: translateX(103.2px) } } .c18 { animation: c18 37.51s linear infinite }
+  @keyframes l19 { 0%, 58.672% { opacity: 0 } 58.675%, 99% { opacity: 1 } 100% { opacity: 0 } } .l19 { animation: l19 37.51s step-end infinite }
+  @keyframes l20 { 0%, 61.072% { opacity: 0 } 61.075%, 99% { opacity: 1 } 100% { opacity: 0 } } .l20 { animation: l20 37.51s step-end infinite }
+  @keyframes l21 { 0%, 65.338% { opacity: 0 } 65.341%, 99% { opacity: 1 } 100% { opacity: 0 } } .l21 { animation: l21 37.51s step-end infinite }
+  @keyframes l22 { 0%, 71.204% { opacity: 0 } 71.207%, 99% { opacity: 1 } 100% { opacity: 0 } } .l22 { animation: l22 37.51s step-end infinite }
+  @keyframes l23 { 0%, 76.003% { opacity: 0 } 76.006%, 99% { opacity: 1 } 100% { opacity: 0 } } .l23 { animation: l23 37.51s step-end infinite }
+  @keyframes l24 { 0%, 77.603% { opacity: 0 } 77.606%, 99% { opacity: 1 } 100% { opacity: 0 } } .l24 { animation: l24 37.51s step-end infinite }
+  @keyframes l25 { 0%, 79.203% { opacity: 0 } 79.205%, 99% { opacity: 1 } 100% { opacity: 0 } } .l25 { animation: l25 37.51s step-end infinite }
+  @keyframes l26 { 0%, 81.336% { opacity: 0 } 81.338%, 99% { opacity: 1 } 100% { opacity: 0 } } .l26 { animation: l26 37.51s step-end infinite }
+  @keyframes l27 { 0%, 84.535% { opacity: 0 } 84.538%, 99% { opacity: 1 } 100% { opacity: 0 } } .l27 { animation: l27 37.51s step-end infinite }
+  @keyframes l28 { 0%, 86.668% { opacity: 0 } 86.671%, 99% { opacity: 1 } 100% { opacity: 0 } } .l28 { animation: l28 37.51s step-end infinite }
+  @media (prefers-reduced-motion: reduce) { g, rect { animation: none !important; opacity: 1 !important; } rect[class^="c"] { display: none; } }
+</style>
+<rect width="740" height="563" rx="10" fill="#0d1117" stroke="#30363d"/>
+<circle cx="20" cy="18" r="6" fill="#ff5f57"/><circle cx="40" cy="18" r="6" fill="#febc2e"/><circle cx="60" cy="18" r="6" fill="#28c840"/>
+<text x="370" y="22" text-anchor="middle" style="fill:#7d8590;font-size:12px">ttyS0 · the arch iso · five questions and a prayer</text>
+<g class="l0"><text x="16" y="53.5" xml:space="preserve"><tspan class="ps">root@archiso ~ # </tspan><tspan class="typed">iwctl station wlan0 connect fnord</tspan></text><rect class="c0" x="159.3" y="40.5" width="280.2" height="17.5" fill="#0d1117"/></g>
+<g class="l1"><text x="16" y="71.0" xml:space="preserve"><tspan class="out">Passphrase: </tspan><tspan class="typed">****************</tspan></text><rect class="c1" x="117.2" y="58.0" width="136.9" height="17.5" fill="#0d1117"/></g>
+<g class="l2"><text x="16" y="88.5" xml:space="preserve"><tspan class="ps">root@archiso ~ # </tspan><tspan class="typed">curl -L github.com/tslight/auryn/archive/main.tar.gz | tar xz</tspan></text><rect class="c2" x="159.3" y="75.5" width="516.2" height="17.5" fill="#0d1117"/></g>
+<g class="l3"><text x="16" y="106.0" xml:space="preserve"><tspan class="ps">root@archiso ~ # </tspan><tspan class="typed">auryn-main/auryn</tspan></text><rect class="c3" x="159.3" y="93.0" width="136.9" height="17.5" fill="#0d1117"/></g>
+<g class="l4"><text x="16" y="123.5" xml:space="preserve"><tspan class="say">:: disk (everything on it will be destroyed)</tspan></text></g>
+<g class="l5"><text x="16" y="141.0" xml:space="preserve"><tspan class="out">  not /dev/sda: the Arch ISO is on it</tspan></text></g>
+<g class="l6"><text x="16" y="158.5" xml:space="preserve"><tspan class="out">1) /dev/nvme0n1  953.9G SAMSUNG MZVL21T0HCLR-00BL7</tspan></text></g>
+<g class="l7"><text x="16" y="176.0" xml:space="preserve"><tspan class="out">#? </tspan><tspan class="typed">1</tspan></text><rect class="c7" x="41.3" y="163.0" width="10.4" height="17.5" fill="#0d1117"/></g>
+<g class="l8"><text x="16" y="193.5" xml:space="preserve"><tspan class="say">:: this machine</tspan></text></g>
+<g class="l9"><text x="16" y="211.0" xml:space="preserve"><tspan class="out">hostname: </tspan><tspan class="typed">fnord</tspan></text><rect class="c9" x="100.3" y="198.0" width="44.1" height="17.5" fill="#0d1117"/></g>
+<g class="l10"><text x="16" y="228.5" xml:space="preserve"><tspan class="out">timezone, e.g. Europe/London (tab completes): </tspan><tspan class="typed">Europe/London</tspan></text><rect class="c10" x="403.8" y="215.5" width="111.6" height="17.5" fill="#0d1117"/></g>
+<g class="l11"><text x="16" y="246.0" xml:space="preserve"><tspan class="out">  GB: keymap uk</tspan></text></g>
+<g class="l12"><text x="16" y="263.5" xml:space="preserve"><tspan class="say">:: user</tspan></text></g>
+<g class="l13"><text x="16" y="281.0" xml:space="preserve"><tspan class="out">username: </tspan><tspan class="typed">moon</tspan></text><rect class="c13" x="100.3" y="268.0" width="35.7" height="17.5" fill="#0d1117"/></g>
+<g class="l14"><text x="16" y="298.5" xml:space="preserve"><tspan class="out">password (for the disk, the user and root): </tspan></text></g>
+<g class="l15"><text x="16" y="316.0" xml:space="preserve"><tspan class="out">again: </tspan></text></g>
+<g class="l16"><text x="16" y="333.5" xml:space="preserve"><tspan class="dim">NAME      SIZE TYPE FSTYPE LABEL PARTLABEL MODEL</tspan></text></g>
+<g class="l17"><text x="16" y="351.0" xml:space="preserve"><tspan class="dim">nvme0n1 953.9G disk                         SAMSUNG MZVL21T0HCLR-00BL7</tspan></text></g>
+<g class="l18"><text x="16" y="368.5" xml:space="preserve"><tspan class="out">type /dev/nvme0n1 to wipe it and install: </tspan><tspan class="typed">/dev/nvme0n1</tspan></text><rect class="c18" x="370.1" y="355.5" width="103.2" height="17.5" fill="#0d1117"/></g>
+<g class="l19"><text x="16" y="386.0" xml:space="preserve"><tspan class="say">:: partitioning /dev/nvme0n1</tspan></text></g>
+<g class="l20"><text x="16" y="403.5" xml:space="preserve"><tspan class="say">:: encrypting /dev/nvme0n1p2</tspan></text></g>
+<g class="l21"><text x="16" y="421.0" xml:space="preserve"><tspan class="say">:: installing 47 packages</tspan></text></g>
+<g class="l22"><text x="16" y="438.5" xml:space="preserve"><tspan class="dim">   (the kettle goes on. the kettle comes off. fnord.)</tspan></text></g>
+<g class="l23"><text x="16" y="456.0" xml:space="preserve"><tspan class="say">:: configuring</tspan></text></g>
+<g class="l24"><text x="16" y="473.5" xml:space="preserve"><tspan class="say">:: user moon and root</tspan></text></g>
+<g class="l25"><text x="16" y="491.0" xml:space="preserve"><tspan class="say">:: systemd-boot</tspan></text></g>
+<g class="l26"><text x="16" y="508.5" xml:space="preserve"><tspan class="say">:: moonchild, from its signed repo</tspan></text></g>
+<g class="l27"><text x="16" y="526.0" xml:space="preserve"><tspan class="say">:: dotfiles for moon</tspan></text></g>
+<g class="l28"><text x="16" y="543.5" xml:space="preserve"><tspan class="say">:: done. take out the stick and reboot.</tspan></text></g>
+</svg>

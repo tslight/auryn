@@ -1,4 +1,6 @@
-# test: lint every script, then install auryn into a VM and attack it.
+# test: lint every script, then install auryn into a VM and attack it,
+# from Arch's ISO and from the auryn ISO, built here. on main, an auryn
+# ISO that passes is published, as the release called iso.
 #
 # test/vm wants Arch (its OVMF path, its packages), so it runs as is in
 # an archlinux container on the runner, with the runner's KVM passed in.
@@ -22,9 +24,9 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - name: shellcheck
-        run: shellcheck -S warning auryn survey test/vm test/checks
+        run: shellcheck -S warning auryn survey test/vm test/checks test/isochecks iso/build iso/airootfs/usr/local/bin/wifi
       - name: bash -n
-        run: for f in auryn survey test/vm test/checks home/.bash_profile home/.bashrc; do bash -n "$f"; done
+        run: for f in auryn survey test/vm test/checks test/isochecks iso/build iso/airootfs/usr/local/bin/wifi iso/airootfs/root/.bash_profile home/.bash_profile home/.bashrc; do bash -n "$f"; done
 
   vm:
     needs: lint
@@ -52,5 +54,48 @@ jobs:
         uses: actions/upload-artifact@v7
         with:
           name: vm-logs
+          path: ${{ runner.temp }}/cache/*.log
+          if-no-files-found: ignore
+
+  iso:
+    needs: lint
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    permissions:
+      contents: write # the release
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: kvm
+        run: test -c /dev/kvm || { echo "no /dev/kvm on this runner"; exit 1; }
+
+      # built in a VM of Arch's ISO, then booted with no network, then
+      # installed from and checked, all by test/vm
+      - name: build, then install from it and check
+        run: |
+          mkdir -p "$RUNNER_TEMP/cache"
+          docker run --rm --privileged --device /dev/kvm \
+            -v "$PWD:/auryn:ro" -v "$RUNNER_TEMP/cache:/root/.cache/auryn" \
+            archlinux:latest bash -euo pipefail -c '
+              pacman -Syu --noconfirm --needed qemu-base edk2-ovmf libarchive curl perl >/dev/null
+              cd /auryn && test/vm iso && ISO=auryn test/vm'
+
+      - name: publish
+        if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cd "$RUNNER_TEMP/cache"
+          sha256sum auryn-x86_64.iso > auryn-x86_64.iso.sha256
+          gh release view iso -R "$GITHUB_REPOSITORY" >/dev/null 2>&1 ||
+            gh release create iso -R "$GITHUB_REPOSITORY" --title "auryn ISO" \
+              --notes "Arch's install medium, booting into auryn. Rebuilt weekly, and on every push to main that passes."
+          gh release upload iso auryn-x86_64.iso auryn-x86_64.iso.sha256 -R "$GITHUB_REPOSITORY" --clobber
+
+      - name: logs
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: iso-logs
           path: ${{ runner.temp }}/cache/*.log
           if-no-files-found: ignore

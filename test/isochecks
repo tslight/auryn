@@ -1,0 +1,96 @@
+#!/usr/bin/env bash
+# isochecks: run as root on the auryn ISO, booted, by test/vm. Prints a
+# FAIL line for each thing that's wrong, then ISOCHECKS-OK or
+# ISOCHECKS-FAILED.
+#
+#   isochecks <src>           wired: what's on it, install on tty1, the
+#                             wifi menu
+#   isochecks <src> offline   no network at all: install on tty1 offers
+#                             wifi, and joins
+#
+# <src> is the working tree, to hold the ISO's copy of auryn up against.
+# The wifi is mac80211_hwsim's: two radios that hear only each other, one
+# of them an access point that iwd runs.
+
+set -uo pipefail # not -e: every check runs, failing or not
+src=$1 failed=0
+
+fail() { echo "FAIL: $*"; failed=1; }
+want() { "${@:2}" >/dev/null 2>&1 || fail "$1"; }
+never() { ! "${@:2}" >/dev/null 2>&1 || fail "$1"; }
+is() { [[ $1 == "$2" ]]; }
+within() { # within <seconds> <command...>: until it succeeds, or time's up
+	local t=$1; shift
+	until "$@" >/dev/null 2>&1; do (( t-- > 0 )) || return 1; sleep 1; done
+}
+on1() { grep -qF -- "$1" /dev/vcs1; } # on tty1's screen
+# typed on tty1 as its keyboard would (root may push input into any tty)
+type1() { perl -e 'open(my $t, "+<", "/dev/tty1") or die "$!"; ioctl($t, 0x5412, $_) or die "$!" for split //, $ARGV[0]' "$1"; }
+
+# a network to join: hwsim's second radio, as iwd's access point
+ap() {
+	modprobe mac80211_hwsim radios=2 &&
+	within 30 iwctl device wlan1 show &&
+	iwctl device wlan1 set-property Mode ap &&
+	within 10 iwctl ap wlan1 start auryntest hailerishail
+}
+joined() { grep -qE 'State +connected' < <(iwctl station wlan0 show); }
+
+case ${2:-} in
+'')
+	want "root's shell isn't bash"         is "$(getent passwd root | cut -d: -f7)" /usr/bin/bash
+	want "not the installed system's bashrc" cmp /root/.bashrc "$src/home/.bashrc"
+	want "not the installed system's font" grep -qx FONT=ter-u14b /etc/vconsole.conf
+	want "caps lock isn't escape"          cmp /etc/udev/hwdb.d/90-sc-kbd.hwdb "$src/rootfs/etc/udev/hwdb.d/90-sc-kbd.hwdb"
+	for f in auryn packages rootfs machines home survey; do
+		want "the ISO's $f isn't this tree's" diff -r "/root/auryn/$f" "$src/$f"
+	done
+
+	# install is root's, and coreutils' install still, given arguments
+	want "no install command"              is "$(bash -lc 'type -t install')" function
+	want "coreutils' install is gone"      bash -lc 'install -d /tmp/installed && test -d /tmp/installed'
+
+	# tty1: a shell, saying how, and nothing started by itself. install
+	# gets online over the cable and runs auryn. stop it at its first
+	# question, so test/vm can install from the serial line
+	want "tty1 didn't say to type install" within 120 on1 'get online (a cable, or a wifi menu) and install'
+	want "tty1 hasn't the ascii auryn"     on1 'AURYN by Ariel, CC BY-SA 3.0'
+	never "auryn started by itself"        pgrep -f 'auryn/auryn'
+	type1 $'install\n'
+	want "install didn't start auryn"      within 300 on1 'disk (everything on it will be destroyed)'
+	pkill -t tty1 -f 'auryn/auryn'
+	want "auryn didn't stop"               within 10 eval '! pgrep -f auryn/auryn'
+
+	# the menu: a wrong passphrase doesn't join, the right one does, and
+	# iwd remembers it, for auryn to carry over
+	want "no access point to test with"    ap
+	never "joined with a wrong passphrase" wifi <<< $'1\nnot the passphrase'
+	never "joined with a wrong passphrase" joined
+	want "didn't join with the passphrase" wifi <<< $'1\nhailerishail'
+	want "not joined"                      joined
+	want "iwd didn't remember it"          test -f /var/lib/iwd/auryntest.psk
+	# not for the install that follows
+	iwctl station wlan0 disconnect; iwctl ap wlan1 stop
+	rm -f /var/lib/iwd/auryntest.psk
+	rmmod mac80211_hwsim
+	;;
+offline)
+	# no cable, no wifi yet: install waits, saying so. then a radio
+	# turns up
+	want "tty1 didn't say to type install" within 120 on1 'get online (a cable, or a wifi menu) and install'
+	type1 $'install\n'
+	want "install didn't look for wifi"    within 60 on1 'no wifi either'
+	want "no access point to test with"    ap
+	want "tty1 didn't offer the network"   within 90 on1 'auryntest'
+	want "tty1 has no menu"                within 10 on1 'network (enter for the list again)'
+	type1 $'1\n'
+	want "tty1 didn't ask the passphrase"  within 10 on1 'passphrase for auryntest'
+	type1 $'hailerishail\n'
+	want "tty1 didn't join"                within 30 on1 'joined auryntest'
+	want "not joined"                      joined
+	# joined, but hwsim has no internet: no auryn, the menu again
+	never "auryn started with no internet" pgrep -f 'auryn/auryn'
+	;;
+esac
+
+if (( failed )); then echo ISOCHECKS-FAILED; else echo ISOCHECKS-OK; fi

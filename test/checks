@@ -116,7 +116,7 @@ echo "== checks"
 want "system isn't running cleanly"   is "$(systemctl is-system-running)" running
 want "hostname isn't $host"           is "$(</etc/hostname)" "$host"
 want "moonchild isn't running"        pgrep -x moonchild
-want "moonchild hasn't the keymap"    grep -qxz XKB_DEFAULT_LAYOUT=gb "/proc/$(pgrep -xo moonchild)/environ"
+want "moonchild hasn't the keymap"    grep -qxz XKB_DEFAULT_LAYOUT=de "/proc/$(pgrep -xo moonchild)/environ"
 parent() { ps -o comm= -p "$(awk '{print $4}' "/proc/$1/stat")"; }
 # tty1 logged the user in by itself and .bash_profile started moonchild
 mc=$(pgrep -u "$user" -xo moonchild)
@@ -142,7 +142,17 @@ want "faillock still denies after 3"  grep -qx 'deny = 5' /etc/security/faillock
 # config
 want "the ISO's wifi didn't come over"  grep -qx Passphrase=fnordfnord /var/lib/iwd/aurynwifi.psk
 want "iwd's profiles aren't private"  is "$(stat -c %a /var/lib/iwd /var/lib/iwd/aurynwifi.psk | paste -sd' ')" "700 600"
-want "no wifi regulatory domain"      grep -qx 'WIRELESS_REGDOM="GB"' /etc/conf.d/wireless-regdom
+# test/vm answers Europe/Berlin: germany's keymap, english (there's no
+# en_DE, so en_US) and the german wifi rules, nothing of the UK
+want "no wifi regulatory domain"      grep -qx 'WIRELESS_REGDOM="DE"' /etc/conf.d/wireless-regdom
+want "not berlin's time"              is "$(readlink /etc/localtime)" /usr/share/zoneinfo/Europe/Berlin
+want "not english, the american way"  is "$(</etc/locale.conf)" LANG=en_US.UTF-8
+want "en_US wasn't generated"         grep -qx en_US.utf8 < <(locale -a)
+want "the console hasn't the keymap"  grep -qx KEYMAP=de /etc/vconsole.conf
+initrd=$(mktemp -d)
+(cd "$initrd" && lsinitcpio -x /boot/EFI/Linux/arch-linux-lts.efi)
+want "the disk prompt hasn't the keymap" grep -qx KEYMAP=de "$initrd/etc/vconsole.conf"
+rm -rf "$initrd"
 want "no librewolf policies"          test -f /etc/librewolf/policies/policies.json
 want "rootfs lost to a package"       grep -qx 'options = discard=pages' /etc/systemd/zram-generator.conf
 want "zram swap isn't on"             sh -c 'swapon --show=NAME --noheadings | grep -qx /dev/zram0'
