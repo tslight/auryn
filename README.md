@@ -6,11 +6,11 @@
 <img src="assets/auryn.svg" width="260" alt="AURYN: two serpents, each with its teeth in the other's tail. If you can read this, the snakes have finished eating each other. fnord">
 <br>
 
-<img src="https://readme-typing-svg.demolab.com?font=JetBrains+Mono&size=15&pause=1400&color=D16DFF&center=true&vCenter=true&width=640&lines=boot.+type+install.+answer+five+questions.;never+give+up.+good+luck+will+find+you.;an+Arch+ISO+goes+in.+a+desktop+comes+out.;five+questions.+one+password.+no+regrets*;538+lines+of+bash+and+a+head+full+of+fnords;written+by+someone+who+should+be+doing+something+else;now+with+more+snake.+and+a+luckdragon;the+front+fell+off;*some+regrets" alt="five questions, one password, no regrets (some regrets)">
+<img src="https://readme-typing-svg.demolab.com?font=JetBrains+Mono&size=15&pause=1400&color=D16DFF&center=true&vCenter=true&width=640&lines=boot.+type+install.+answer+five+questions.;never+give+up.+good+luck+will+find+you.;an+Arch+ISO+goes+in.+a+desktop+comes+out.;five+questions.+one+password.+no+regrets*;548+lines+of+bash+and+a+head+full+of+fnords;written+by+someone+who+should+be+doing+something+else;now+with+more+snake.+and+a+luckdragon;the+front+fell+off;*some+regrets" alt="five questions, one password, no regrets (some regrets)">
 
 [![test](https://github.com/tslight/auryn/actions/workflows/test.yml/badge.svg)](https://github.com/tslight/auryn/actions/workflows/test.yml)
 ![bash](https://img.shields.io/badge/bash-and_only_bash-3a1f86?labelColor=140a2e&logo=gnubash&logoColor=fff1a8)
-![lines](https://img.shields.io/badge/lines-538-e2a91b?labelColor=140a2e)
+![lines](https://img.shields.io/badge/lines-548-e2a91b?labelColor=140a2e)
 ![yaml](https://img.shields.io/badge/yaml_in_the_installer-0-e2a91b?labelColor=140a2e)
 ![slack](https://img.shields.io/badge/slack-maximal-d16dff?labelColor=140a2e)
 ![fnords](https://img.shields.io/badge/fnords-you_can't_see_them-0d1117?labelColor=140a2e)
@@ -101,7 +101,9 @@ behind it.
    Check one against the other. You won't. Nobody does. That's how they
    get you. The sha256 only proves the download wasn't mangled; to prove
    it's mine, built by CI from this repo and nobody else's laptop:
-   `gh attestation verify auryn-x86_64.iso -R tslight/auryn`.
+   `gh attestation verify auryn-x86_64.iso -R tslight/auryn --source-ref
+   refs/heads/main --signer-workflow tslight/auryn/.github/workflows/test.yml`
+   (main's CI, and no other branch's or workflow's).
 2. Put it on a stick:
 
    ```sh
@@ -140,7 +142,9 @@ get](#what-you-get), and above, under "a black screen".
 
 > **Side note: no auryn ISO?** Arch's own ISO works just as well, because
 > auryn is written for it first and the auryn ISO is just Arch's with a
-> welcome mat. Boot it, get online (`iwctl station wlan0 connect
+> welcome mat. One exception: Arch's ISO has no driver for the Broadcom
+> wifi in 2012-2017 MacBooks, so there it's a cable, a USB ethernet
+> dongle or a phone's USB tethering. Boot it, get online (`iwctl station wlan0 connect
 > <network>`), then:
 >
 > ```sh
@@ -150,7 +154,7 @@ get](#what-you-get), and above, under "a black screen".
 >
 > Yes, that's curl into tar into running a stranger's shell script as
 > root. I am the stranger. I wouldn't trust me either. [Read it
-> first](auryn): it's 538 lines, and a good many of them are comments in
+> first](auryn): it's 548 lines, and a good many of them are comments in
 > which I explain myself, which is the same thing as apologising, only
 > longer. If the two ISOs ever disagree, Arch's is right and mine is the
 > bug. It usually is.
@@ -198,8 +202,12 @@ What it doesn't have is most of Arch's ISO: no editors, no rescue kit,
 no VPNs, no speech, no memtest, no BIOS boot, no VM guest agents, no
 firmware for nvidia's graphics (the console doesn't need them) and no
 filesystems auryn doesn't make. [`iso/packages`](iso/packages) is the
-whole list, and it fits on a postcard. The ISO comes out at about half
-of Arch's. For anything else, Arch's ISO is still right there, being
+whole list, and it fits on a postcard. The ISO comes out at well under
+a gigabyte, about two thirds of Arch's. It does have one thing Arch's
+lacks: `wl`, the driver for the Broadcom wifi in 2012-2017 MacBooks,
+compiled for the ISO's kernel when it's built, because a MacBook Air has
+no ethernet port and nobody should need a dongle to install an operating
+system. For anything else, Arch's ISO is still right there, being
 excellent.
 
 CI rebuilds it weekly and on every push to main, and only publishes one

@@ -26,7 +26,7 @@ done
 [[ $st ]] || { echo "no wifi here. not even the neighbours'"; exit 1; }
 dev=$(prop "$st" Device Name)
 
-quiet=''
+quiet='' empty=0
 while :; do
 	[[ $quiet ]] || echo "listening to the aether on $dev, like Atreyu for a cure..."
 	busctl call "$IWD" "$st" "$IWD.Station" Scan 2>/dev/null || : # busy: one's on
@@ -54,13 +54,16 @@ while :; do
 
 	# nothing heard: keep listening, quietly, for a hotspot or a switch
 	# turned on, rather than wait on a keypress for a menu of nothing
+	# a while, then back to whoever ran this, who may have a cable now;
+	# enter scans at once, ctrl+d gives up
 	if (( ! ${#items[@]} )); then
-		[[ $quiet ]] || echo "nothing yet but the Nothing. still listening (ctrl+c gives up)"
+		[[ $quiet ]] || echo "nothing yet but the Nothing. still listening (enter scans, ctrl+d gives up)"
 		quiet=1
-		sleep 3
+		(( ++empty < 10 )) || exit 1
+		read -rt 3 _ || (( $? > 128 )) || exit 1
 		continue
 	fi
-	quiet=''
+	quiet='' empty=0
 
 	echo
 	PS3="network (enter for the list again): "

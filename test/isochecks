@@ -48,6 +48,7 @@ ap() {
 	iwctl device "$apd" set-property Mode ap &&
 	within 10 iwctl ap "$apd" start auryntest hailerishail
 }
+sta='' apd='' # ap() names them, if it gets that far
 joined() { grep -qE 'State +connected' < <(iwctl station "$sta" show); }
 
 case ${2:-} in
@@ -55,6 +56,8 @@ case ${2:-} in
 	want "root's shell isn't bash"         is "$(getent passwd root | cut -d: -f7)" /usr/bin/bash
 	want "not the installed system's bashrc" cmp /root/.bashrc "$src/home/.bashrc"
 	want "not the installed system's font" grep -qx FONT=ter-u14b /etc/vconsole.conf
+	# built by dkms when the ISO was: macbook wifi, or no wifi at all
+	want "no wl, for broadcom wifi"        modinfo -n wl
 	want "caps lock isn't escape"          cmp /etc/udev/hwdb.d/90-sc-kbd.hwdb "$src/rootfs/etc/udev/hwdb.d/90-sc-kbd.hwdb"
 	# links compared as links: rootfs's vi points at nvim, which only the
 	# installed system has

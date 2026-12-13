@@ -37,10 +37,6 @@ OVMF=/usr/share/edk2/x64
 # qemu's built-in slirp stalls under pacman's parallel downloads; passt doesn't
 NET=user; command -v passt >/dev/null && NET=passt
 MOONCHILD_SRC=${MOONCHILD_SRC:-}
-# qemu's monitor, for key presses the checks ask for: moonchild reads the
-# keyboard itself, so typing into a tty won't reach it
-MONPORT=${MONPORT:-45454}
-MONITOR=tcp:127.0.0.1:$MONPORT,server,nowait
 
 # what auryn gets asked, and answers with
 HOST=fnord
@@ -102,19 +98,22 @@ isoargs() { # the ISO's own kernel options, which say where to find it
 
 # qemu with its serial line on a fifo we write to and a log we read. the
 # disk boots first whatever the firmware's variables say, and the nic has
-# no boot rom: the firmware never tries the network.
+# no boot rom: the firmware never tries the network. its monitor, for the
+# key presses the checks ask for (moonchild reads the keyboard itself, so
+# typing into a tty won't reach it), reads a fifo too, and writes a file:
+# nothing listening on a port, nothing for anyone else to drive
 start() { # start <name> <qemu args...>
 	local name=$1 nic=(-netdev "$NET,id=net" -device "virtio-net-pci,netdev=net,romfile="); shift
 	[[ $NET == none ]] && nic=(-nic none)
-	LOG=$CACHE/$name.log IN=$CACHE/$name.in
-	rm -f "$IN"; mkfifo "$IN"; : > "$LOG"
-	exec 3<>"$IN"
+	LOG=$CACHE/$name.log IN=$CACHE/$name.in MON=$CACHE/$name.mon
+	rm -f "$IN" "$MON.in"; mkfifo -m 0600 "$IN" "$MON.in"; : > "$LOG"; : > "$MON.out"
+	exec 3<>"$IN" 4<>"$MON.in"
 	qemu-system-x86_64 -machine q35 -enable-kvm -cpu host -m "$MEM" -smp "$CPUS" \
 		-drive if=pflash,format=raw,readonly=on,file="$OVMF/OVMF_CODE.4m.fd" \
 		-drive if=pflash,format=raw,file="$VARS" \
 		-drive if=none,id=disk,format=qcow2,discard=unmap,file="$DISK" \
 		-device virtio-blk-pci,drive=disk,bootindex=1 \
-		"${nic[@]}" -serial stdio -monitor "$MONITOR" -no-reboot "$@" <&3 >"$LOG" 2>&1 &
+		"${nic[@]}" -serial stdio -monitor "pipe:$MON" -no-reboot "$@" <&3 >"$LOG" 2>&1 &
 	QEMU=$!
 	MARK=0
 	say "$name: following $LOG"
@@ -134,9 +133,7 @@ send() { MARK=$(stat -c %s "$LOG"); printf '%s\r' "$1" >&3; }
 
 keys() { # keys <qemu key combo>...: pressed on the guest's keyboard
 	local k
-	exec 4<>"/dev/tcp/127.0.0.1/$MONPORT"
 	for k in "$@"; do printf 'sendkey %s\n' "$k" >&4; sleep 0.2; done
-	exec 4>&-
 }
 
 stop() { # wait for the guest to power off
@@ -145,8 +142,8 @@ stop() { # wait for the guest to power off
 		(( t-- > 0 )) || { kill "$QEMU"; die "guest didn't power off"; }
 		sleep 1
 	done
-	exec 3>&-
-	rm -f "$IN"
+	exec 3>&- 4>&-
+	rm -f "$IN" "$MON.in"
 }
 
 # test/isochecks, on the auryn ISO, logged in as root on the serial line

@@ -83,7 +83,8 @@ jobs:
               cd /auryn && test/vm iso && ISO=auryn test/vm'
 
       # signed by github, from this repo and this commit: anyone can check
-      # it's ours with gh attestation verify auryn-x86_64.iso -R tslight/auryn
+      # it's ours: gh attestation verify auryn-x86_64.iso -R tslight/auryn
+      #   --source-ref refs/heads/main --signer-workflow tslight/auryn/.github/workflows/test.yml
       - name: attest
         if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
         uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2

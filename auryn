@@ -145,6 +145,10 @@ preflight() {
 	command -v pacstrap >/dev/null          || die "run from the Arch ISO. this is not the Arch ISO. ceci n'est pas une pipe"
 	online || die "not online, and auryn can't download the internet without the internet. it's tried. wifi: wifi, or iwctl station wlan0 connect <network>"
 	[[ -f $DIR/packages && -d $DIR/rootfs && -d $DIR/home ]] || die "packages, rootfs or home missing. someone's been tidying"
+	# a knob's typo costs nothing now, and a wiped disk later
+	if [[ $LOCALE ]]; then
+		grep -q "^${LOCALE//./\\.} " /usr/share/i18n/SUPPORTED || die "LOCALE=$LOCALE isn't a locale glibc has: see /usr/share/i18n/SUPPORTED"
+	fi
 
 	# the ISO sets up its keyring and ranks mirrors at boot: let it finish.
 	# starting a unit that's already been and gone is a no-op.
@@ -328,6 +332,12 @@ hardware() {
 	for d in /sys/bus/usb/devices/*/idVendor; do
 		[[ -e $d ]] || continue # no usb: the glob stays as is
 		for f in ${fw[$(<"$d")]:-}; do echo "linux-firmware-$f"; done
+	done
+	# a usb network dongle says the brand (tp-link, netgear, asus), not
+	# whose chip is in it: a brand we don't know gets all of it, as below
+	for d in /sys/class/net/*/device; do
+		[[ $(readlink -f "$d/subsystem") == */usb && -e $d/../idVendor ]] || continue
+		[[ -v fw[$(<"$d/../idVendor")] ]] || echo linux-firmware
 	done
 	for d in /sys/bus/pci/devices/*; do
 		v=$(<"$d/vendor") c=$(<"$d/class")

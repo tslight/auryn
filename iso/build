@@ -9,7 +9,8 @@
 #     ever. with arguments it's still coreutils' install
 #   - auryn, and everything it reads, is in /root/auryn
 #   - only what auryn needs (iso/packages), UEFI only, and none of the
-#     services for what's left out: about half the size
+#     services for what's left out: well under 1GB. plus wl, for
+#     macbook wifi, which arch's own ISO lacks
 #
 #   iso/build <workdir> <outdir>   as root, on Arch, with archiso
 #

@@ -30,6 +30,13 @@ linux-firmware-mediatek
 linux-firmware-broadcom
 linux-firmware-amdgpu
 linux-firmware-radeon
+# the wifi in macbooks from 2012-2017 (bcm4360, bcm4331): wl, not
+# brcmfmac, and their airs have no ethernet port to fall back on. arch's
+# own ISO hasn't it. there's no prebuilt wl, only dkms, which compiles it
+# for the ISO's kernel as the ISO's built: the headers and gcc come too,
+# about 150MB, the price of a macbook air getting online
+broadcom-wl-dkms
+linux-headers
 
 # the installed system's console font
 terminus-font
