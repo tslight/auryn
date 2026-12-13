@@ -240,6 +240,10 @@ systemd-analyze critical-chain getty@tty1.service
 systemd-analyze blame --no-pager | grep -v '\.device$' | head -8
 du -h /boot/EFI/Linux/*.efi
 systemctl --failed --no-legend
+# and why, in their own words
+for u in $(systemctl --failed --no-legend --plain | awk '{print $1}'); do
+	journalctl -b -u "$u" -o cat --no-pager | tail -5
+done
 
 echo "== login"
 undertest

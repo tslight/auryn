@@ -1,5 +1,6 @@
-# What's on the auryn ISO, one per line (mkarchiso's rule), in place of releng's 130-odd packages: only
-# what booting it, getting online and running auryn need. No editors, no
+# What's on the auryn ISO, one per line (mkarchiso's rule), in place of
+# releng's 130-odd packages: only what booting it, getting online and
+# running auryn need. No editors, no
 # rescue kit, no accessibility, no VPNs, no BIOS: it's an installer for
 # one thing, and the Arch ISO is still there for everything else.
 
