@@ -153,9 +153,13 @@ isochecks() { # isochecks [offline]
 	send "mount --mkdir -t 9p -o trans=virtio,ro auryn /root/src && /root/src/test/isochecks /root/src ${1:-}"
 	expect 'ISOCHECKS-(OK|FAILED)' 600
 	if grep -qa ISOCHECKS-FAILED < <(tail -c +"$((MARK + 1))" "$LOG"); then
+		# before send moves the mark past them. not ^FAIL: the shell's
+		# own escapes can share its line
+		local fails
+		fails=$(tail -c +"$((MARK + 1))" "$LOG" | clean | grep -ao 'FAIL: .*' | paste -sd' ' || :)
 		send poweroff
 		stop || :
-		die "the auryn ISO: $(tail -c +"$((MARK + 1))" "$LOG" | clean | grep -a '^FAIL:' | paste -sd' ')"
+		die "the auryn ISO: $fails"
 	fi
 }
 

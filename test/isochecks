@@ -27,14 +27,19 @@ on1() { grep -qF -- "$1" /dev/vcs1; } # on tty1's screen
 # typed on tty1 as its keyboard would (root may push input into any tty)
 type1() { perl -e 'open(my $t, "+<", "/dev/tty1") or die "$!"; ioctl($t, 0x5412, $_) or die "$!" for split //, $ARGV[0]' "$1"; }
 
-# a network to join: hwsim's second radio, as iwd's access point
+# a network to join: hwsim's second radio, as iwd's access point. iwd
+# swaps the kernel's interfaces for its own, and can drop one doing it
+# ("NEW_INTERFACE failed"): a restart takes another run at it. the names
+# are iwd's, so ask it
+radios() { mapfile -t wl < <(iwctl device list | sed 's/\x1b\[[0-9;]*m//g' | awk '$1 ~ /^wlan/ {print $1}'); (( ${#wl[@]} == 2 )); }
 ap() {
 	modprobe mac80211_hwsim radios=2 &&
-	within 30 iwctl device wlan1 show &&
-	iwctl device wlan1 set-property Mode ap &&
-	within 10 iwctl ap wlan1 start auryntest hailerishail
+	{ within 15 radios || { systemctl restart iwd && within 30 radios; }; } &&
+	sta=${wl[0]} apd=${wl[1]} &&
+	iwctl device "$apd" set-property Mode ap &&
+	within 10 iwctl ap "$apd" start auryntest hailerishail
 }
-joined() { grep -qE 'State +connected' < <(iwctl station wlan0 show); }
+joined() { grep -qE 'State +connected' < <(iwctl station "$sta" show); }
 
 case ${2:-} in
 '')
@@ -42,8 +47,10 @@ case ${2:-} in
 	want "not the installed system's bashrc" cmp /root/.bashrc "$src/home/.bashrc"
 	want "not the installed system's font" grep -qx FONT=ter-u14b /etc/vconsole.conf
 	want "caps lock isn't escape"          cmp /etc/udev/hwdb.d/90-sc-kbd.hwdb "$src/rootfs/etc/udev/hwdb.d/90-sc-kbd.hwdb"
+	# links compared as links: rootfs's vi points at nvim, which only the
+	# installed system has
 	for f in auryn packages rootfs machines home survey; do
-		want "the ISO's $f isn't this tree's" diff -r "/root/auryn/$f" "$src/$f"
+		want "the ISO's $f isn't this tree's" diff -r --no-dereference "/root/auryn/$f" "$src/$f"
 	done
 
 	# install is root's, and coreutils' install still, given arguments
@@ -64,13 +71,13 @@ case ${2:-} in
 	# the menu: a wrong passphrase doesn't join, the right one does, and
 	# iwd remembers it, for auryn to carry over
 	want "no access point to test with"    ap
-	never "joined with a wrong passphrase" wifi <<< $'1\nnot the passphrase'
+	never "joined with a wrong passphrase" timeout 60 wifi <<< $'1\nnot the passphrase'
 	never "joined with a wrong passphrase" joined
-	want "didn't join with the passphrase" wifi <<< $'1\nhailerishail'
+	want "didn't join with the passphrase" timeout 60 wifi <<< $'1\nhailerishail'
 	want "not joined"                      joined
 	want "iwd didn't remember it"          test -f /var/lib/iwd/auryntest.psk
 	# not for the install that follows
-	iwctl station wlan0 disconnect; iwctl ap wlan1 stop
+	iwctl station "$sta" disconnect; iwctl ap "$apd" stop
 	rm -f /var/lib/iwd/auryntest.psk
 	rmmod mac80211_hwsim
 	;;
@@ -93,4 +100,12 @@ offline)
 	;;
 esac
 
-if (( failed )); then echo ISOCHECKS-FAILED; else echo ISOCHECKS-OK; fi
+if (( failed )); then
+	# for whoever reads the log: what iwd had, and what tty1 said
+	iwctl device list | sed 's/\x1b\[[0-9;]*m//g'
+	fold -w "$(stty -F /dev/tty1 size | cut -d' ' -f2)" /dev/vcs1 | grep -v '^ *$' | tail -15
+	journalctl -u iwd -o cat --no-pager | grep -v '^ ' | tail -8
+	echo ISOCHECKS-FAILED
+else
+	echo ISOCHECKS-OK
+fi

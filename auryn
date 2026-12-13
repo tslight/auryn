@@ -226,7 +226,7 @@ questions() {
 	echo
 	lsblk -o NAME,SIZE,TYPE,FSTYPE,LABEL,PARTLABEL,MODEL "$DISK"
 	ask CONFIRM "type $DISK to wipe it and install" "^${DISK}\$"
-	aside "the sphinxes' eyes stayed shut: you may pass. the point of no return was just back there"
+	aside "the sphinxes' eyes stayed shut: you may pass. the point of no return is just ahead. ctrl+c is the last exit"
 }
 
 disk() {

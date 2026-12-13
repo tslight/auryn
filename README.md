@@ -65,7 +65,7 @@ also, I'm obliged to tell you, the project's entire testing strategy,
 release process and roadmap.
 
 He'll talk you through the install, in white. He has opinions. When
-pacman's download fails a third time and the Swamps of Sadness close
+pacman's download fails and the Swamps of Sadness close
 over your head, he'll be the one saying "never give up, and good luck
 will find you", which is lovely, and also not a retry policy. (There is
 a retry policy. It's three times. It's under `retry` in the source,
