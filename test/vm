@@ -150,7 +150,8 @@ stop() { # wait for the guest to power off
 
 # test/isochecks, on the auryn ISO, logged in as root on the serial line
 isochecks() { # isochecks [offline]
-	send "mount --mkdir -t 9p -o trans=virtio,ro auryn /root/src && /root/src/test/isochecks /root/src ${1:-}"
+	# a 9p share mounts once: let go of it after, for the install's mount
+	send "mount --mkdir -t 9p -o trans=virtio,ro auryn /root/src && /root/src/test/isochecks /root/src ${1:-}; umount /root/src"
 	expect 'ISOCHECKS-(OK|FAILED)' 600
 	if grep -qa ISOCHECKS-FAILED < <(tail -c +"$((MARK + 1))" "$LOG"); then
 		# before send moves the mark past them. not ^FAIL: the shell's
