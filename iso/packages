@@ -1,0 +1,26 @@
+# What's on the auryn ISO, in place of releng's 130-odd packages: only
+# what booting it, getting online and running auryn need. No editors, no
+# rescue kit, no accessibility, no VPNs, no BIOS: it's an installer for
+# one thing, and the Arch ISO is still there for everything else.
+
+# the live system, and archiso's initramfs hooks for booting from the stick
+base linux mkinitcpio mkinitcpio-archiso
+
+# what auryn runs: pacstrap, genfstab, arch-chroot; luks; the ESP and ext4
+arch-install-scripts cryptsetup dosfstools e2fsprogs
+
+# online: iwd for the wifi menu, the country's channels, and the firmware
+# wifi cards need: intel, atheros/qualcomm, realtek, mediatek/ralink,
+# broadcom. amd's graphics too, which won't light the screen without it.
+# not nvidia's (100MB): nouveau is kept off, and the firmware's framebuffer
+# is enough for a console
+iwd wireless-regdb
+linux-firmware-intel linux-firmware-atheros linux-firmware-realtek
+linux-firmware-mediatek linux-firmware-broadcom
+linux-firmware-amdgpu linux-firmware-radeon
+
+# the installed system's console font
+terminus-font
+
+# test/isochecks compares the ISO's copy of auryn with the tree's
+diffutils

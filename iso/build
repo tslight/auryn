@@ -8,6 +8,8 @@
 #     from a menu) and runs auryn, which installs from the Arch repos as
 #     ever. with arguments it's still coreutils' install
 #   - auryn, and everything it reads, is in /root/auryn
+#   - only what auryn needs (iso/packages), UEFI only, and none of the
+#     services for what's left out: about half the size
 #
 #   iso/build <workdir> <outdir>   as root, on Arch, with archiso
 #
@@ -35,14 +37,32 @@ cp "$DIR"/rootfs/etc/udev/hwdb.d/* "$R/etc/udev/hwdb.d/"
 cp -R "$DIR/iso/airootfs/." "$R/"
 
 mkdir "$R/root/auryn"
-cp -R "$DIR"/{auryn,packages,rootfs,machines,home,survey,LICENSE} "$R/root/auryn/"
+cp -R "$DIR"/{auryn,packages,rootfs,machines,home,LICENSE} "$R/root/auryn/"
+
+# only auryn's packages; UEFI alone, without memtest or the speech entry
+cp "$DIR/iso/packages" "$P/packages.x86_64"
+sed -i "/^bootmodes=(/,/)/c bootmodes=('uefi.systemd-boot')" "$P/profiledef.sh"
+find "$P/efiboot/loader/entries" -type f ! -name '01-archiso-linux.conf' -delete
+# no network boot, no syslinux memdisk: their hooks need what isn't here
+sed -Ei 's/ (memdisk|archiso_pxe_[a-z]+)//g' "$R/etc/mkinitcpio.conf.d/archiso.conf"
+# the services left: those of the packages that are
+S=$R/etc/systemd/system
+for f in "$S"/multi-user.target.wants/*; do
+	case ${f##*/} in
+	iwd.service|pacman-init.service|choose-mirror.service|systemd-networkd.service|systemd-resolved.service) ;;
+	*) rm "$f" ;;
+	esac
+done
+rm -rf "$S"/sound.target.wants "$S"/cloud-init.target.wants "$S"/sockets.target.wants/pcscd.socket \
+	"$S"/livecd-*.service "$S"/dbus-org.freedesktop.ModemManager1.service
 
 # its name, and what must stay executable
 sed -i -e 's/^iso_name=.*/iso_name="auryn"/' -e 's/ARCH_/AURYN_/' \
 	-e 's|^iso_publisher=.*|iso_publisher="auryn <https://github.com/tslight/auryn>"|' \
 	-e 's|^iso_application=.*|iso_application="auryn: Arch, to a moonchild desktop"|' \
-	-e 's|^file_permissions=(|&\n  ["/root/auryn/auryn"]="0:0:755"\n  ["/root/auryn/survey"]="0:0:755"\n  ["/usr/local/bin/wifi"]="0:0:755"|' \
+	-e 's|^file_permissions=(|&\n  ["/root/auryn/auryn"]="0:0:755"\n  ["/usr/local/bin/wifi"]="0:0:755"|' \
 	"$P/profiledef.sh"
-grep -q '"/usr/local/bin/wifi"' "$P/profiledef.sh" || { echo "build: releng's profiledef has changed" >&2; exit 1; }
+grep -q '"/usr/local/bin/wifi"' "$P/profiledef.sh" && grep -qx "bootmodes=('uefi.systemd-boot')" "$P/profiledef.sh" &&
+	! grep -q pxe "$R/etc/mkinitcpio.conf.d/archiso.conf" || { echo "build: releng's profile has changed" >&2; exit 1; }
 
 mkarchiso -r -w "$WORK/work" -o "$OUT" "$P"

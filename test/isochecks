@@ -24,8 +24,17 @@ within() { # within <seconds> <command...>: until it succeeds, or time's up
 	until "$@" >/dev/null 2>&1; do (( t-- > 0 )) || return 1; sleep 1; done
 }
 on1() { grep -qF -- "$1" /dev/vcs1; } # on tty1's screen
-# typed on tty1 as its keyboard would (root may push input into any tty)
-type1() { perl -e 'open(my $t, "+<", "/dev/tty1") or die "$!"; ioctl($t, 0x5412, $_) or die "$!" for split //, $ARGV[0]' "$1"; }
+# typed on tty1's keyboard: the host presses the keys (test/vm's KEYS),
+# letters, digits, space and enter. tty1 is the console on show
+type1() {
+	local i c k=()
+	for ((i = 0; i < ${#1}; i++)); do
+		c=${1:i:1}
+		case $c in [a-z0-9]) k+=("$c") ;; ' ') k+=(spc) ;; $'\n') k+=(ret) ;; *) return 1 ;; esac
+	done
+	printf '\nKEYS %s\n' "${k[*]}"
+	sleep $(( 2 + ${#k[@]} / 4 ))
+}
 
 # a network to join: hwsim's second radio, as iwd's access point. iwd
 # swaps the kernel's interfaces for its own, and can drop one doing it
@@ -49,7 +58,7 @@ case ${2:-} in
 	want "caps lock isn't escape"          cmp /etc/udev/hwdb.d/90-sc-kbd.hwdb "$src/rootfs/etc/udev/hwdb.d/90-sc-kbd.hwdb"
 	# links compared as links: rootfs's vi points at nvim, which only the
 	# installed system has
-	for f in auryn packages rootfs machines home survey; do
+	for f in auryn packages rootfs machines home; do
 		want "the ISO's $f isn't this tree's" diff -r --no-dereference "/root/auryn/$f" "$src/$f"
 	done
 

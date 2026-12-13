@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # auryn survey: read-only snapshot of this system, to seed the installer.
-# Run as: sudo bash survey.sh > survey.txt 2>&1
+# Run as: sudo ./survey > survey.txt 2>&1
 # Changes nothing. Secret-bearing files are listed by name only.
 
 set -u

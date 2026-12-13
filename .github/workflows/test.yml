@@ -22,7 +22,7 @@ jobs:
   lint:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
       - name: shellcheck
         run: shellcheck -S warning auryn survey test/vm test/checks test/isochecks iso/build iso/airootfs/usr/local/bin/wifi
       - name: bash -n
@@ -33,7 +33,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 120
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
 
       - name: kvm
         run: test -c /dev/kvm || { echo "no /dev/kvm on this runner"; exit 1; }
@@ -51,7 +51,7 @@ jobs:
 
       - name: logs
         if: failure()
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
           name: vm-logs
           path: ${{ runner.temp }}/cache/*.log
@@ -63,8 +63,10 @@ jobs:
     timeout-minutes: 180
     permissions:
       contents: write # the release
+      id-token: write # the attestation: who built the ISO, from what
+      attestations: write
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
 
       - name: kvm
         run: test -c /dev/kvm || { echo "no /dev/kvm on this runner"; exit 1; }
@@ -80,6 +82,14 @@ jobs:
               pacman -Syu --noconfirm --needed qemu-base edk2-ovmf libarchive curl perl >/dev/null
               cd /auryn && test/vm iso && ISO=auryn test/vm'
 
+      # signed by github, from this repo and this commit: anyone can check
+      # it's ours with gh attestation verify auryn-x86_64.iso -R tslight/auryn
+      - name: attest
+        if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-path: ${{ runner.temp }}/cache/auryn-x86_64.iso
+
       - name: publish
         if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
         env:
@@ -94,7 +104,7 @@ jobs:
 
       - name: logs
         if: failure()
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
           name: iso-logs
           path: ${{ runner.temp }}/cache/*.log

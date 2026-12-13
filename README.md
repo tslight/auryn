@@ -6,11 +6,11 @@
 <img src="assets/auryn.svg" width="260" alt="AURYN: two serpents, each with its teeth in the other's tail. If you can read this, the snakes have finished eating each other. fnord">
 <br>
 
-<img src="https://readme-typing-svg.demolab.com?font=JetBrains+Mono&size=15&pause=1400&color=D16DFF&center=true&vCenter=true&width=640&lines=boot.+type+install.+answer+five+questions.;never+give+up.+good+luck+will+find+you.;an+Arch+ISO+goes+in.+a+desktop+comes+out.;five+questions.+one+password.+no+regrets*;522+lines+of+bash+and+a+head+full+of+fnords;written+by+someone+who+should+be+doing+something+else;now+with+more+snake.+and+a+luckdragon;the+front+fell+off;*some+regrets" alt="five questions, one password, no regrets (some regrets)">
+<img src="https://readme-typing-svg.demolab.com?font=JetBrains+Mono&size=15&pause=1400&color=D16DFF&center=true&vCenter=true&width=640&lines=boot.+type+install.+answer+five+questions.;never+give+up.+good+luck+will+find+you.;an+Arch+ISO+goes+in.+a+desktop+comes+out.;five+questions.+one+password.+no+regrets*;538+lines+of+bash+and+a+head+full+of+fnords;written+by+someone+who+should+be+doing+something+else;now+with+more+snake.+and+a+luckdragon;the+front+fell+off;*some+regrets" alt="five questions, one password, no regrets (some regrets)">
 
 [![test](https://github.com/tslight/auryn/actions/workflows/test.yml/badge.svg)](https://github.com/tslight/auryn/actions/workflows/test.yml)
 ![bash](https://img.shields.io/badge/bash-and_only_bash-3a1f86?labelColor=140a2e&logo=gnubash&logoColor=fff1a8)
-![lines](https://img.shields.io/badge/lines-522-e2a91b?labelColor=140a2e)
+![lines](https://img.shields.io/badge/lines-538-e2a91b?labelColor=140a2e)
 ![yaml](https://img.shields.io/badge/yaml_in_the_installer-0-e2a91b?labelColor=140a2e)
 ![slack](https://img.shields.io/badge/slack-maximal-d16dff?labelColor=140a2e)
 ![fnords](https://img.shields.io/badge/fnords-you_can't_see_them-0d1117?labelColor=140a2e)
@@ -99,7 +99,9 @@ behind it.
 1. Download [the auryn ISO](https://github.com/tslight/auryn/releases/download/iso/auryn-x86_64.iso)
    and [its sha256](https://github.com/tslight/auryn/releases/download/iso/auryn-x86_64.iso.sha256).
    Check one against the other. You won't. Nobody does. That's how they
-   get you.
+   get you. The sha256 only proves the download wasn't mangled; to prove
+   it's mine, built by CI from this repo and nobody else's laptop:
+   `gh attestation verify auryn-x86_64.iso -R tslight/auryn`.
 2. Put it on a stick:
 
    ```sh
@@ -148,7 +150,7 @@ get](#what-you-get), and above, under "a black screen".
 >
 > Yes, that's curl into tar into running a stranger's shell script as
 > root. I am the stranger. I wouldn't trust me either. [Read it
-> first](auryn): it's 522 lines, and a good many of them are comments in
+> first](auryn): it's 538 lines, and a good many of them are comments in
 > which I explain myself, which is the same thing as apologising, only
 > longer. If the two ISOs ever disagree, Arch's is right and mine is the
 > bug. It usually is.
@@ -191,6 +193,14 @@ escape), so the installer already feels like home. Home, in this case, is
 a black screen and a large ascii AURYN. Plus `install`, `wifi`, and a
 login message with opinions. That's it. There's no fork of anything to
 fall behind: every build starts from whatever Arch's recipe is that day.
+
+What it doesn't have is most of Arch's ISO: no editors, no rescue kit,
+no VPNs, no speech, no memtest, no BIOS boot, no VM guest agents, no
+firmware for nvidia's graphics (the console doesn't need them) and no
+filesystems auryn doesn't make. [`iso/packages`](iso/packages) is the
+whole list, and it fits on a postcard. The ISO comes out at about half
+of Arch's. For anything else, Arch's ISO is still right there, being
+excellent.
 
 CI rebuilds it weekly and on every push to main, and only publishes one
 that boots, installs, and passes every check under [Testing](#testing),
@@ -340,10 +350,13 @@ auryn installs only what the hardware in front of it needs:
 
 - microcode for the CPU
 - firmware for the vendors actually on the PCI and USB buses (all of
-  linux-firmware if none is recognised)
+  linux-firmware if none is recognised, or a network card's vendor
+  isn't: no wifi on first boot is worse than a few hundred MB)
 - intel va-api for video decoding, sof-firmware for modern laptop audio,
   broadcom-wl for the wifi Apple loved
-- bluez when there's bluetooth
+- bluez when there's bluetooth, but off: `systemctl enable --now
+  bluetooth` when you want it. A radio that listens for strangers can
+  wait to be asked
 - on laptops: tlp and thermald on intel (no thermald on ThinkPads whose
   firmware manages thermals itself, where thermald just quits);
   power-profiles-daemon on amd
@@ -601,6 +614,11 @@ You can have whatever you like. Not here.
 No. No. No. No. No. No. The Law of Fives was violated there, and I
 apologise to Eris.
 
+**Will it run on my old laptop?**
+If it's from about 2012 or later, has an SSD and boots UEFI: yes, and
+happily: every test installs and runs it in 1.5GB, which is the point.
+Older than that: see Caveats, and your conscience.
+
 **Will you add my feature?**
 Let me check. No.
 
@@ -652,8 +670,11 @@ Yes. No. Fnord.
   the console has no keymap of that name. `KEYMAP=` fixes it. Sorry. I'd
   fix it properly, but that would mean writing keymaps, and I can barely
   write bash.
-- UEFI only. If your machine boots BIOS, it's older than some of the
-  people reading this, and it has earned its rest.
+- UEFI only, 64-bit only, SSDs only: roughly 2012 onwards. Low-end is
+  welcome; antique isn't. If your machine boots BIOS, has 32-bit EFI (the
+  2006-2009 Macs) or spins its disk, it's older than some of the people
+  reading this, and it has earned its rest. auryn says so and stops,
+  rather than install something that won't boot.
 - It's tuned for the four laptops I own, a sample size that would get a
   statistician sectioned. It will work on yours the way a horoscope
   works on yours.

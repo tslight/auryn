@@ -28,7 +28,7 @@ KEYMAP=${KEYMAP:-}           # the console's, e.g. us; else the country's
 LOCALE=${LOCALE:-}           # e.g. de_DE.UTF-8; else english, the country's way
 SERVICES=(getty@tty1 iwd systemd-networkd systemd-resolved systemd-timesyncd
           systemd-boot-update systemd-oomd fstrim.timer paccache.timer)
-MAYBE=(tlp power-profiles-daemon thermald bluetooth) # if hardware() picked them
+MAYBE=(tlp power-profiles-daemon thermald) # if hardware() picked them
 
 DIR=$(cd "$(dirname "$0")" && pwd)
 MNT=/mnt
@@ -139,6 +139,9 @@ list() { awk '{sub(/#.*/, "")} {for (i = 1; i <= NF; i++) print $i}' "$@"; }
 preflight() {
 	(( EUID == 0 ))                         || die "run as root. everyone's a pope, but you have to say so"
 	[[ -d /sys/firmware/efi ]]              || die "boot the ISO in UEFI mode. BIOS is a museum, and auryn doesn't do tours"
+	# 64-bit firmware: systemd-boot is installed for x64 only, and a 32-bit
+	# EFI (2006-2009 macs) would never find it
+	[[ $(</sys/firmware/efi/fw_platform_size) == 64 ]] || die "32-bit EFI. this machine is older than the Nothing, and auryn won't boot on it"
 	command -v pacstrap >/dev/null          || die "run from the Arch ISO. this is not the Arch ISO. ceci n'est pas une pipe"
 	online || die "not online, and auryn can't download the internet without the internet. it's tried. wifi: wifi, or iwctl station wlan0 connect <network>"
 	[[ -f $DIR/packages && -d $DIR/rootfs && -d $DIR/home ]] || die "packages, rootfs or home missing. someone's been tidying"
@@ -247,11 +250,17 @@ disk() {
 
 	say "encrypting $luks"
 	aside "argon2id is slow on purpose. so is this script, but only one of us is honest about it"
+	# argon2id, timed on this machine: every unlock repeats the work, so
+	# --iter-time is the wait after typing the passphrase. 500ms, not 2s:
+	# 4x the work is 2 bits, a third of a character of the passphrase,
+	# and not worth 1.5s a boot. a longer passphrase is the cheap win.
+	# 128MB, not up to 1GB: the memory is what slows a GPU down, and the
+	# initramfs needs it free, on a 2GB laptop too
 	printf %s "$PASSWORD" | cryptsetup -q luksFormat --type luks2 \
 		--pbkdf argon2id --pbkdf-memory 131072 --iter-time 500 "$luks" -
 	# --persistent keeps these in the luks header, for every boot: TRIM
-	# passes through, and i/o skips dm-crypt's queues, which only help
-	# spinning disks and add latency on an ssd
+	# passes through, and i/o skips dm-crypt's queues, latency an ssd
+	# doesn't need (spinning disks aren't supported: it's not 2009)
 	printf %s "$PASSWORD" | cryptsetup open --persistent --allow-discards \
 		--perf-no_read_workqueue --perf-no_write_workqueue \
 		--key-file - "$luks" root
@@ -286,7 +295,9 @@ hardware() {
 	local d v c drv f
 	local -A fw=([0x8086]=intel [0x1002]="amdgpu radeon" [0x10de]=nvidia
 	             [0x10ec]=realtek [0x14e4]=broadcom [0x168c]=atheros
-	             [0x17cb]=atheros [0x14c3]=mediatek [0x1013]=cirrus [0x104c]=ti
+	             [0x17cb]=atheros [0x14c3]=mediatek [0x1814]=mediatek
+	             [0x1013]=cirrus [0x104c]=ti
+	             [0x1af4]="" # virtio, a VM's: no firmware
 	             # usb, where wifi dongles and bluetooth live: realtek,
 	             # mediatek, ralink (now mediatek), intel, atheros, broadcom
 	             [0bda]=realtek [0e8d]=mediatek [148f]=mediatek [8087]=intel
@@ -311,7 +322,8 @@ hardware() {
 	fi
 	# lenovo ships thinkpad bios, ec and dock updates through fwupd (lvfs)
 	if grep -qs LENOVO /sys/class/dmi/id/sys_vendor; then echo fwupd; fi
-	# the ISO loads bluetooth drivers, so an adapter shows up here
+	# the ISO loads bluetooth drivers, so an adapter shows up here. the
+	# daemon isn't started: systemctl enable --now bluetooth, when wanted
 	if compgen -G '/sys/class/bluetooth/hci*' >/dev/null; then echo bluez bluez-utils; fi
 	for d in /sys/bus/usb/devices/*/idVendor; do
 		[[ -e $d ]] || continue # no usb: the glob stays as is
@@ -320,8 +332,11 @@ hardware() {
 	for d in /sys/bus/pci/devices/*; do
 		v=$(<"$d/vendor") c=$(<"$d/class")
 		drv=$(basename "$(readlink "$d/driver" || :)") # none bound: ""
-		# only the firmware for the vendors actually here
+		# only the firmware for the vendors actually here. a network card
+		# (class 02) of a vendor we don't know: all of it, as no wifi on
+		# first boot is worse than a few hundred MB
 		for f in ${fw[$v]:-}; do echo "linux-firmware-$f"; done
+		if [[ $c == 0x02* && ! -v fw[$v] ]]; then echo linux-firmware; fi
 		# hardware video decode: libva picks whichever intel driver fits
 		if [[ $v == 0x8086 && $c == 0x03* ]]; then
 			echo libva-intel-driver intel-media-driver
@@ -391,6 +406,7 @@ configure() {
 	lang=${lang:-en_US.UTF-8}
 	echo "LANG=$lang" > "$MNT/etc/locale.conf"
 	sed -i "s/^#\(${lang//./\\.} \)/\1/" "$MNT/etc/locale.gen"
+	grep -q "^${lang//./\\.} " "$MNT/etc/locale.gen" || die "$lang isn't in locale.gen: it's changed upstream, or LOCALE is wrong"
 	ch locale-gen
 
 	# wifi's legal channels and power for the country. without it the
@@ -504,7 +520,7 @@ finish() {
 	aside "but that is another story, and shall be told another time"
 	falkor "having a luckdragon along is the only way to go on a quest"
 	fortune
-	read -rp "reboot now? [Y/n] " r
+	read -rp "reboot now? [Y/n] " r || r=n # no answer: no
 	[[ ${r,,} == n* ]] || systemctl reboot
 }
 

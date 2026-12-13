@@ -39,7 +39,8 @@ NET=user; command -v passt >/dev/null && NET=passt
 MOONCHILD_SRC=${MOONCHILD_SRC:-}
 # qemu's monitor, for key presses the checks ask for: moonchild reads the
 # keyboard itself, so typing into a tty won't reach it
-MONPORT=${MONPORT:-45454} MONITOR=none
+MONPORT=${MONPORT:-45454}
+MONITOR=tcp:127.0.0.1:$MONPORT,server,nowait
 
 # what auryn gets asked, and answers with
 HOST=fnord
@@ -152,12 +153,12 @@ stop() { # wait for the guest to power off
 isochecks() { # isochecks [offline]
 	# a 9p share mounts once: let go of it after, for the install's mount
 	send "mount --mkdir -t 9p -o trans=virtio,ro auryn /root/src && /root/src/test/isochecks /root/src ${1:-}; umount /root/src"
-	expect 'ISOCHECKS-(OK|FAILED)' 600
-	if grep -qa ISOCHECKS-FAILED < <(tail -c +"$((MARK + 1))" "$LOG"); then
-		# before send moves the mark past them. not ^FAIL: the shell's
-		# own escapes can share its line
-		local fails
-		fails=$(tail -c +"$((MARK + 1))" "$LOG" | clean | grep -ao 'FAIL: .*' | paste -sd' ' || :)
+	local from=$MARK fails
+	obey 'ISOCHECKS-(OK|FAILED)'
+	if grep -qa ISOCHECKS-FAILED <<< "$SEEN"; then
+		# from where they started: obey has moved the mark. not ^FAIL:
+		# the shell's own escapes can share its line
+		fails=$(tail -c +"$((from + 1))" "$LOG" | clean | grep -ao 'FAIL: .*' | paste -sd' ' || :)
 		send poweroff
 		stop || :
 		die "the auryn ISO: $fails"
@@ -287,28 +288,32 @@ clean() { # without \r and the escapes systemd mixes in (OSC 3008 marks
 	tr -d '\r' | sed 's/\x1b\][^\x1b]*\x1b\\//g; s/\x1b\[[0-9;?]*[a-zA-Z]//g'
 }
 
-checks() { # checks [phase...]: test/checks as root, pressing the keys it asks
-	# for. it prints KEYS <combo>... and waits for what they should do;
-	# KEYS! are the last, which kill it
-	root "mountpoint -q /mnt || mount -t 9p -o trans=virtio auryn /mnt; /mnt/test/checks $USERNAME $HOST \"$PASSWORD\" $*"
-	local seen ask asks last
+obey() { # obey <end>: press the keys the guest's checks ask for, until
+	# they print <end>. they print KEYS <combo>... and wait for what the
+	# keys should do; KEYS! are the last, which kill them: then 1
+	local ask asks last
 	while :; do
-		expect 'KEYS!? [a-z0-9_ -]+|CHECKS-(OK|FAILED)' 600
+		expect "KEYS!? [a-z0-9_ -]+|$1" 600
 		sleep 0.5 # the rest of the line
-		seen=$(tail -c +"$((MARK + 1))" "$LOG" | clean)
+		SEEN=$(tail -c +"$((MARK + 1))" "$LOG" | clean)
 		MARK=$(stat -c %s "$LOG")
-		mapfile -t asks < <(grep -aoE 'KEYS!? [a-z0-9_ -]+' <<< "$seen" || :)
+		mapfile -t asks < <(grep -aoE 'KEYS!? [a-z0-9_ -]+' <<< "$SEEN" || :)
 		last=0
 		for ask in "${asks[@]}"; do
 			[[ $ask == 'KEYS!'* ]] && last=1
 			read -ra ask <<< "${ask#KEYS* }"
 			keys "${ask[@]}"
 		done
-		(( last )) && return
-		grep -qaE '^CHECKS-(OK|FAILED)' <<< "$seen" && break
+		(( last )) && return 1
+		grep -qaE "$1" <<< "$SEEN" && return
 	done
+}
+
+checks() { # checks [phase...]: test/checks as root, pressing its keys
+	root "mountpoint -q /mnt || mount -t 9p -o trans=virtio auryn /mnt; /mnt/test/checks $USERNAME $HOST \"$PASSWORD\" $*"
+	obey '^CHECKS-(OK|FAILED)' || return 0
 	# a failure stops here, with what the checks said
-	if grep -qa '^CHECKS-FAILED' <<< "$seen"; then
+	if grep -qa '^CHECKS-FAILED' <<< "$SEEN"; then
 		sed -n '/^== /,/^CHECKS-/p' "$LOG" | clean
 		die "check failed"
 	fi
@@ -325,7 +330,6 @@ check() {
 		args+=(-fsdev "local,id=mc,path=$MOONCHILD_SRC,security_model=none,readonly=on"
 		       -device "virtio-9p-pci,fsdev=mc,mount_tag=moonchild,addr=0x11")
 	fi
-	MONITOR=tcp:127.0.0.1:$MONPORT,server,nowait
 	# everything, then sysrq e and i at the lock screen, a boot each: they
 	# kill everything but init, so what's left after one isn't a system
 	# worth testing the other on. the serial login comes back by itself;
