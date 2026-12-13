@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# auryn: do what you wish.
+# auryn: do what you wish. (AURYN, the reverse side.)
 #
 # From the Arch ISO to a moonchild desktop in one go. Asks the questions
 # up front, then runs unattended. Wipes the chosen disk.
@@ -35,6 +35,9 @@ MNT=/mnt
 LOG=/tmp/auryn.log
 
 say() { printf '\033[1;35m:: %s\033[0m\n' "$*"; }
+aside() { printf '\033[2m   %s\033[0m\n' "$*"; } # under a say: commentary nobody asked for
+# the project's genie: a luckdragon, who has opinions, and the good luck
+falkor() { printf '\033[1;97m   Falkor:\033[0;37m %s\033[0m\n' "$*"; }
 die() { printf '\033[1;31mauryn: %s\033[0m\n' "$*" >&2; exit 1; }
 ch()  { arch-chroot "$MNT" "$@"; }
 
@@ -48,9 +51,9 @@ ask() { # ask <var> <prompt> <regex>
 	local r
 	# no answer (ctrl+d, or answers piped in running out) is no: stop
 	while :; do
-		read -erp "$2: " r || die "no answer: stopping"
+		read -erp "$2: " r || die "no answer: stopping. silence is golden, disks are not"
 		[[ $r =~ $3 ]] && break
-		echo "try again"
+		echo "try again. it's not you, it's the regex"
 	done
 	printf -v "$1" %s "$r"
 }
@@ -59,10 +62,10 @@ secret() { # secret <var> <prompt>
 	local a b
 	while :; do
 		IFS= read -rsp "$2: " a || die "no answer: stopping"; echo
-		[[ $a ]] || { echo "can't be empty"; continue; }
+		[[ $a ]] || { echo "can't be empty. the Nothing is a feature, but not here"; continue; }
 		IFS= read -rsp "again: " b || die "no answer: stopping"; echo
 		[[ $a == "$b" ]] && break
-		echo "they don't match"
+		echo "they don't match. neither do my socks. again"
 	done
 	printf -v "$1" %s "$a"
 }
@@ -75,8 +78,9 @@ retry() {
 	local try
 	for try in 1 2 3; do
 		"$@" && return
-		(( try < 3 )) || die "${FUNCNAME[1]} failed $try times"
+		(( try < 3 )) || die "${FUNCNAME[1]} failed $try times. the Swamps of Sadness got it. we tried, Artax"
 		say "${FUNCNAME[1]} failed, waiting for the network to try again"
+		falkor "never give up, and good luck will find you"
 		for _ in {1..30}; do online && break; sleep 2; done
 	done
 }
@@ -99,14 +103,45 @@ overlay() { # overlay <dir> <dest>: copy, then settle <file>.lowram files
 	done < <(find "$1" -name '*.lowram' -print0)
 }
 
+# a parting word: the end of an install deserves a sermon, and gets one line
+fortune() {
+	local f=(
+		"Fnord."
+		"Hail Eris. All hail Discordia."
+		"We Discordians must stick apart. -- Principia Discordia"
+		"Convictions cause convicts. -- Robert Anton Wilson"
+		"Eternal Salvation or Triple Your Money Back! -- the Church of the SubGenius"
+		"Pull the wool over your own eyes! -- the Church of the SubGenius"
+		"Do what you wish. -- AURYN, reverse side"
+		"Never give up, and good luck will find you. -- Falkor"
+		"We don't even care whether or not we care. -- Morla, the Ancient One"
+		"It wasn't a hole. A hole would be something. -- the Rockbiter"
+		"People who have no hopes are easy to control. -- Gmork"
+		"Fantasia has no boundaries. -- Falkor"
+		"Bastian, why don't you do what you dream? -- the Childlike Empress"
+		"Every real story is a Neverending Story. -- Mr. Coreander"
+		"Every wish AURYN grants costs a memory. This one cost a disk."
+		"The front fell off. It's not very typical, I'd like to make that point."
+		"Five tons of flax!"
+		"Think for yourself, schmuck."
+		"It works on my machine. Now it's your machine. Good luck."
+		"Slack is not having to do things. You've just had some."
+		"There is no step three."
+		"No warranty, express, implied, or vaguely gestured at."
+		"Everything is under control. Whose control is left as an exercise."
+		"23."
+	)
+	printf '\n\033[2m%s\033[0m\n\n' "${f[RANDOM % ${#f[@]}]}"
+}
+
 list() { awk '{sub(/#.*/, "")} {for (i = 1; i <= NF; i++) print $i}' "$@"; }
 
 preflight() {
-	(( EUID == 0 ))                         || die "run as root"
-	[[ -d /sys/firmware/efi ]]              || die "boot the ISO in UEFI mode"
-	command -v pacstrap >/dev/null          || die "run from the Arch ISO"
-	online || die "not online. for wifi: iwctl station wlan0 connect <network>"
-	[[ -f $DIR/packages && -d $DIR/rootfs && -d $DIR/home ]] || die "packages, rootfs or home missing"
+	(( EUID == 0 ))                         || die "run as root. everyone's a pope, but you have to say so"
+	[[ -d /sys/firmware/efi ]]              || die "boot the ISO in UEFI mode. BIOS is a museum, and auryn doesn't do tours"
+	command -v pacstrap >/dev/null          || die "run from the Arch ISO. this is not the Arch ISO. ceci n'est pas une pipe"
+	online || die "not online, and auryn can't download the internet without the internet. it's tried. wifi: wifi, or iwctl station wlan0 connect <network>"
+	[[ -f $DIR/packages && -d $DIR/rootfs && -d $DIR/home ]] || die "packages, rootfs or home missing. someone's been tidying"
 
 	# the ISO sets up its keyring and ranks mirrors at boot: let it finish.
 	# starting a unit that's already been and gone is a no-op.
@@ -149,11 +184,12 @@ disks() {
 
 questions() {
 	local disks d
+	falkor "climb on, and hold on to the fur. five questions, and then we fly"
 	say "disk (everything on it will be destroyed)"
 	mapfile -t disks < <(disks)
-	(( ${#disks[@]} )) || die "no disk to install to"
+	(( ${#disks[@]} )) || die "no disk to install to. not even a small one. not even a floppy"
 	select d in "${disks[@]}"; do [[ $d ]] && break; done
-	[[ ${d:-} ]] || die "no disk chosen: stopping"
+	[[ ${d:-} ]] || die "no disk chosen: stopping. wise, honestly"
 	DISK=${d%% *}
 
 	say "this machine"
@@ -162,7 +198,7 @@ questions() {
 	# keymap and how dates and numbers look. tab completes, from zoneinfo.
 	cd /usr/share/zoneinfo
 	until ask ZONE "timezone, e.g. Europe/London (tab completes)" .; [[ $(country "$ZONE") ]]; do
-		echo "not a timezone with a country"
+		echo "not a timezone with a country. Fantasia has no boundaries, and tzdata won't have it"
 	done
 	cd "$DIR"
 	CC=$(country "$ZONE")
@@ -182,7 +218,7 @@ questions() {
 	# useradd makes a group of the same name, after the disk's wiped
 	while ask USERNAME "username" '^[a-z_][a-z0-9_-]{0,31}$'
 	      getent passwd "$USERNAME" >/dev/null || getent group "$USERNAME" >/dev/null; do
-		echo "$USERNAME is taken"
+		echo "$USERNAME is taken. the system got there first. it always does"
 	done
 	secret PASSWORD "password (for the disk, the user and root)"
 
@@ -190,6 +226,7 @@ questions() {
 	echo
 	lsblk -o NAME,SIZE,TYPE,FSTYPE,LABEL,PARTLABEL,MODEL "$DISK"
 	ask CONFIRM "type $DISK to wipe it and install" "^${DISK}\$"
+	aside "the sphinxes' eyes stayed shut: you may pass. the point of no return was just back there"
 }
 
 disk() {
@@ -197,6 +234,7 @@ disk() {
 	esp=$(part "$DISK" 1) luks=$(part "$DISK" 2)
 
 	say "partitioning $DISK"
+	aside "it isn't a hole. a hole would be something. two partitions of nothing, for now"
 	wipefs -af "$DISK"
 	# the root partition's type lets systemd find and unlock it at boot
 	# (systemd-gpt-auto-generator), so the kernel needs no root= at all
@@ -208,6 +246,7 @@ disk() {
 	udevadm settle
 
 	say "encrypting $luks"
+	aside "argon2id is slow on purpose. so is this script, but only one of us is honest about it"
 	printf %s "$PASSWORD" | cryptsetup -q luksFormat --type luks2 \
 		--pbkdf argon2id --pbkdf-memory 131072 --iter-time 500 "$luks" -
 	# --persistent keeps these in the luks header, for every boot: TRIM
@@ -327,6 +366,7 @@ strap() {
 	fi
 
 	say "installing ${#pkgs[@]} packages"
+	aside "the long bit: the Swamps of Sadness, with progress bars. put the kettle on, and don't let the sadness get to you"
 	retry pacstrap -K "$MNT" "${pkgs[@]}"
 	if [[ $PKGCACHE ]]; then umount "$MNT/var/cache/pacman/pkg"; fi
 
@@ -340,6 +380,7 @@ strap() {
 configure() {
 	local lang layout model variant s
 	say "configuring"
+	aside "where the computer gets its opinions, which are mine. sorry in advance"
 	echo "$HOST" > "$MNT/etc/hostname"
 	ln -sf "/usr/share/zoneinfo/$ZONE" "$MNT/etc/localtime"
 	# english, with the country's dates and numbers where glibc has them
@@ -381,6 +422,7 @@ configure() {
 	EOF
 
 	say "user $USERNAME and root"
+	aside "naming things. Bastian had to name an empress, and it took him the whole film"
 	ch useradd -m -G wheel -s /bin/bash "$USERNAME"
 	# root shares the password, so emergency mode has a way in
 	printf '%s:%s\n' "$USERNAME" "$PASSWORD" root "$PASSWORD" | ch chpasswd
@@ -400,6 +442,7 @@ configure() {
 # hidden unless space is held, which is how to reach the fallback.
 boot() {
 	say "systemd-boot"
+	aside "no grub. grub is for birds"
 	ch bootctl install
 	printf '%s\n' 'default arch-linux-lts.efi' 'timeout 0' 'editor no' > "$MNT/boot/loader/loader.conf"
 }
@@ -411,6 +454,7 @@ moonchild() {
 	if [[ -f $MNT/usr/share/pacman/keyrings/moonchild.gpg ]] &&
 	   curl -sfL -r 0-0 -o /dev/null "$MOONCHILD_REPO/moonchild.db"; then
 		say "moonchild, from its signed repo"
+		aside "the desktop, named at last: Moon Child. a black screen, with ideas"
 		printf '\n[moonchild]\nSigLevel = Required\nServer = %s\n' "$MOONCHILD_REPO" >> "$MNT/etc/pacman.conf"
 		ch pacman-key --populate moonchild
 		retry ch bash -c 'pacman -Sy && pacman -Su --needed --noconfirm $(pacman -Slq moonchild)'
@@ -433,6 +477,7 @@ moonchild() {
 
 home() {
 	say "dotfiles for $USERNAME"
+	aside "your reality tunnel, unpacked. mind the corners"
 	overlay "$DIR/home" "$MNT/home/$USERNAME"
 	ch chown -R "$USERNAME:$USERNAME" "/home/$USERNAME"
 	# cp -a gave it home/'s mode (0755); useradd made it 0700
@@ -456,6 +501,9 @@ finish() {
 	umount -R "$MNT"
 	cryptsetup close root
 	say "done. take out the stick and reboot."
+	aside "but that is another story, and shall be told another time"
+	falkor "having a luckdragon along is the only way to go on a quest"
+	fortune
 	read -rp "reboot now? [Y/n] " r
 	[[ ${r,,} == n* ]] || systemctl reboot
 }

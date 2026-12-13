@@ -38,10 +38,15 @@
                                [90m_____________________[0m
 [90mAURYN by Ariel, CC BY-SA 3.0, via Wikimedia Commons; this ascii of it likewise[0m
 
-[1;35mauryn[0m: Arch, to a moonchild desktop. Do what you wish.
+[1;35mauryn[0m: Arch, to a moonchild desktop. Do what you wish. (Terms and
+conditions apply. The terms are bash. There are no conditions.)
 
   [1minstall[0m   get online (a cable, or a wifi menu) and install
   [1mwifi[0m      just the wifi menu
+  [1mctrl+c[0m    lose your nerve, at any point, with dignity
 
-Wipes the disk you pick. ctrl+c stops it. https://github.com/tslight/auryn
+The Nothing is spreading. install is the cure. (It isn't. It's an installer.)
+
+Wipes the disk you pick. That's not a bug: that's the product. The source
+is ~/auryn/auryn, and it's short, because I'm lazy. github.com/tslight/auryn
 

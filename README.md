@@ -6,16 +6,18 @@
 <img src="assets/auryn.svg" width="260" alt="AURYN: two serpents, each with its teeth in the other's tail. If you can read this, the snakes have finished eating each other. fnord">
 <br>
 
-<img src="https://readme-typing-svg.demolab.com?font=JetBrains+Mono&size=15&pause=1400&color=D16DFF&center=true&vCenter=true&width=640&lines=an+Arch+ISO+goes+in.+a+desktop+comes+out.;five+questions.+one+password.+no+regrets*;474+lines+of+bash+and+a+head+full+of+fnords;written+by+someone+who+should+be+doing+something+else;*some+regrets" alt="five questions, one password, no regrets (some regrets)">
+<img src="https://readme-typing-svg.demolab.com?font=JetBrains+Mono&size=15&pause=1400&color=D16DFF&center=true&vCenter=true&width=640&lines=boot.+type+install.+answer+five+questions.;never+give+up.+good+luck+will+find+you.;an+Arch+ISO+goes+in.+a+desktop+comes+out.;five+questions.+one+password.+no+regrets*;522+lines+of+bash+and+a+head+full+of+fnords;written+by+someone+who+should+be+doing+something+else;now+with+more+snake.+and+a+luckdragon;the+front+fell+off;*some+regrets" alt="five questions, one password, no regrets (some regrets)">
 
 [![test](https://github.com/tslight/auryn/actions/workflows/test.yml/badge.svg)](https://github.com/tslight/auryn/actions/workflows/test.yml)
 ![bash](https://img.shields.io/badge/bash-and_only_bash-3a1f86?labelColor=140a2e&logo=gnubash&logoColor=fff1a8)
-![lines](https://img.shields.io/badge/lines-474-e2a91b?labelColor=140a2e)
+![lines](https://img.shields.io/badge/lines-522-e2a91b?labelColor=140a2e)
 ![yaml](https://img.shields.io/badge/yaml_in_the_installer-0-e2a91b?labelColor=140a2e)
 ![slack](https://img.shields.io/badge/slack-maximal-d16dff?labelColor=140a2e)
 ![fnords](https://img.shields.io/badge/fnords-you_can't_see_them-0d1117?labelColor=140a2e)
 ![license](https://img.shields.io/badge/license-ISC-3a1f86?labelColor=140a2e)
 ![pope](https://img.shields.io/badge/you_are-a_pope-d16dff?labelColor=140a2e)
+![luckdragon](https://img.shields.io/badge/luckdragon-on_call-fdebd6?labelColor=140a2e)
+![nothing](https://img.shields.io/badge/the_Nothing-spreading-0d1117?labelColor=140a2e)
 
 </div>
 
@@ -34,8 +36,10 @@ three are right. Maybe. The universe contains a maybe, and it is usually
 hiding in the man page.
 
 Bastian gives the Childlike Empress her new name, Moon Child, and she
-hands him AURYN and all of Fantastica to wish into. This is that, for
-laptops. auryn takes a freshly booted Arch ISO and leaves behind a
+hands him a grain of sand, which is all that's left of Fantasia, and
+tells him to wish. (In the book it's AURYN round his neck instead, and
+every wish costs him a memory. Arch users will recognise the pricing
+model.) This is that, for laptops. auryn takes a freshly booted Arch ISO and leaves behind a
 [moonchild](https://github.com/tslight/moonchild) desktop and nothing
 else. The Nothing is a feature. The Nothing has always been a feature.
 They just never put it in the release notes.
@@ -43,8 +47,32 @@ They just never put it in the release notes.
 It is one bash script: the only language that runs everywhere and is
 nobody's idea of a good time. It does not tangle, compile, template,
 containerise, orchestrate or believe in anything. It copies files and
-runs pacman. Convictions make convicts. Shell scripts make computers. The
+runs pacman. Convictions cause convicts. Shell scripts make computers. The
 Illuminati, if they exist (they do, and they don't), use Gentoo.
+
+### The genie
+
+<div align="center">
+<img src="assets/falkor.gif" width="420" alt="Falkor, the luckdragon, swimming through a starry sky, ears flapping, looking pleased with himself">
+<br><sub>Falkor, the luckdragon: chief of staff, head of QA, the entire support team</sub>
+</div>
+
+Every quest needs a luckdragon. Atreyu had one. Now you do. Falkor is
+the genie of this project, and like all the best genies he grants no
+wishes at all: AURYN does that. He just turns up when it all looks
+hopeless, laughs that enormous laugh, and somehow it works out. This is
+also, I'm obliged to tell you, the project's entire testing strategy,
+release process and roadmap.
+
+He'll talk you through the install, in white. He has opinions. When
+pacman's download fails a third time and the Swamps of Sadness close
+over your head, he'll be the one saying "never give up, and good luck
+will find you", which is lovely, and also not a retry policy. (There is
+a retry policy. It's three times. It's under `retry` in the source,
+and he doesn't know about it, and we don't tell him.)
+
+At the end of the film Bastian rides Falkor down a real street and
+chases the bullies into a skip. This is the support policy.
 
 ### Who is this for?
 
@@ -68,31 +96,36 @@ behind it.
 
 ## Invocation
 
-Boot the Arch ISO under UEFI. No cable? Get online the way the ISO tells
-you to. auryn carries every wifi network you join here into the new
-system, so this is the last time you type that password:
+1. Download [the auryn ISO](https://github.com/tslight/auryn/releases/download/iso/auryn-x86_64.iso)
+   and [its sha256](https://github.com/tslight/auryn/releases/download/iso/auryn-x86_64.iso.sha256).
+   Check one against the other. You won't. Nobody does. That's how they
+   get you.
+2. Put it on a stick:
 
-```sh
-iwctl station wlan0 connect <network>
-```
+   ```sh
+   dd if=auryn-x86_64.iso of=/dev/sdX bs=4M oflag=sync status=progress
+   ```
 
-Then:
-
-```sh
-curl -L https://github.com/tslight/auryn/archive/main.tar.gz | tar xz
-auryn-main/auryn
-```
-
-Yes, that's curl into tar into running a stranger's shell script as
-root. I am the stranger. I wouldn't trust me either. [Read it
-first](auryn): it's 474 lines, and a good many of them are comments in
-which I explain myself, which is the same thing as apologising, only
-longer.
+   Check `/dev/sdX`. Then check it again. Then read [the disk
+   question](#the-disk-question) and think about what you've done.
+3. Boot it under UEFI. You get a root shell, a large gold and silver
+   snake, and an itch.
+4. Type `install`.
 
 <div align="center">
-<img src="assets/install.svg" alt="auryn asking its five questions, and then getting on with it while you put the kettle on">
-<br><sub>a re-enactment, with the real prompts. the real thing takes longer: pacman, unlike this SVG, has to download things</sub>
+<img src="assets/iso.gif" width="900" alt="the auryn ISO: boot, the snake, install, a wifi menu, five questions, and then a lot of pacman">
+<br><sub>the real thing, in a VM, sped up, because nobody needs to watch pacman think</sub>
 </div>
+
+`install` finds the network: a cable, by itself; no cable, a menu of the
+wifi networks it can hear, strongest first. Pick one, type its
+passphrase, and it's remembered, by the ISO and then by the installed
+system, so that's the last time you type that password. (`wifi` is the
+menu on its own, for the indecisive.) Then it runs auryn, which pulls
+the latest of everything from the Arch repos, so nothing on the stick
+goes stale but the stick. With arguments, `install` is still coreutils'
+`install`, because I'm not a monster. ctrl+c, at any point, to lose your
+nerve with dignity.
 
 auryn asks five questions: a disk, a hostname, where you are, a
 username and a password. Five. The Law of Fives holds, as it always does
@@ -100,7 +133,25 @@ once you go looking for it, which is the whole trick of the Law of
 Fives. (It used to ask four, and I had to count the wifi password to get
 to five. Eris noticed. Eris always notices.) Then it gets on with it.
 Pull the stick, reboot, type the password once (for the disk), and
-you're in.
+you're in. You're in what, exactly, is covered below, under [What you
+get](#what-you-get), and above, under "a black screen".
+
+> **Side note: no auryn ISO?** Arch's own ISO works just as well, because
+> auryn is written for it first and the auryn ISO is just Arch's with a
+> welcome mat. Boot it, get online (`iwctl station wlan0 connect
+> <network>`), then:
+>
+> ```sh
+> curl -L https://github.com/tslight/auryn/archive/main.tar.gz | tar xz
+> auryn-main/auryn
+> ```
+>
+> Yes, that's curl into tar into running a stranger's shell script as
+> root. I am the stranger. I wouldn't trust me either. [Read it
+> first](auryn): it's 522 lines, and a good many of them are comments in
+> which I explain myself, which is the same thing as apologising, only
+> longer. If the two ISOs ever disagree, Arch's is right and mine is the
+> bug. It usually is.
 
 ### Where you are
 
@@ -130,48 +181,22 @@ pope. Act accordingly. Excommunicate freely. (In the VM the machine is
 called `fnord` and the user `moon`. If you can't see why that's funny,
 that's the fnord working.)
 
-### Or: the auryn ISO
+### The auryn ISO, for the curious
 
-Too much typing? Me too. The [auryn ISO](https://github.com/tslight/auryn/releases/tag/iso)
-([download](https://github.com/tslight/auryn/releases/download/iso/auryn-x86_64.iso),
-[sha256](https://github.com/tslight/auryn/releases/download/iso/auryn-x86_64.iso.sha256))
-is Arch's own install medium, built from Arch's own recipe on the day,
-with as little changed as I could manage, which, if you've read this
-far, you'll know is a first:
-
-- it boots to a root shell in bash, with the installed system's
-  dotfiles, console font and keyboard (caps lock is escape), so the
-  installer already feels like home. Home, in this case, is a black
-  screen, and a large ascii AURYN, in gold and purple.
-- type `install`. It finds the network: a cable, by itself; no cable, a
-  menu of the wifi networks it can hear, strongest first. Pick one, type
-  its passphrase, done. It remembers it, and so does the installed
-  system. (`wifi` is that menu on its own.)
-- then it runs auryn, which installs the latest of everything from the
-  Arch repos, exactly as above. Nothing on the stick goes stale but the
-  stick.
-
-```sh
-dd if=auryn-x86_64.iso of=/dev/sdX bs=4M oflag=sync status=progress
-```
-
-(Check `/dev/sdX` first. Then check it again. See the next section for
-what happens to people who don't.)
-
-ctrl+c, at any point, stops it. `install` with arguments is still
-coreutils' `install`, because I'm not a monster.
-
-It's a convenience, not a dependency. auryn needs nothing the auryn ISO
-adds: it's written for, and tested on, Arch's own ISO first, with the
-same pacstrap, genfstab and arch-chroot as the installation guide, and
-the same packages from the same repos. If the auryn ISO and Arch's ever
-disagree, Arch's is right and the auryn ISO is the bug.
+It's Arch's own install medium, built from Arch's own recipe, archiso's
+`releng`, on the day, with as little changed as I could manage, which, if
+you've read this far, you'll know is a first. Root's shell is bash, with
+the installed system's dotfiles, console font and keyboard (caps lock is
+escape), so the installer already feels like home. Home, in this case, is
+a black screen and a large ascii AURYN. Plus `install`, `wifi`, and a
+login message with opinions. That's it. There's no fork of anything to
+fall behind: every build starts from whatever Arch's recipe is that day.
 
 CI rebuilds it weekly and on every push to main, and only publishes one
-that boots, installs, and passes every check below, which is a higher
-bar than I hold myself to. To build your own, `test/vm iso` does it in a VM
-of Arch's ISO, so you don't even need root; or, as root on Arch with
-archiso, [`iso/build`](iso/build).
+that boots, installs, and passes every check under [Testing](#testing),
+which is a higher bar than I hold myself to. To build your own, `test/vm
+iso` does it in a VM of Arch's ISO, so you don't even need root; or, as
+root on Arch with archiso, [`iso/build`](iso/build).
 
 ### The disk question
 
@@ -547,6 +572,75 @@ and a boot with no network at all, where `install` has to offer the
 wifi itself. Simulated radios, simulated network, simulated competence. Two
 out of three are real enough for the tests.
 
+## FQA
+
+Frequently Questioned Answers, in the tradition of better operating
+systems than this.
+
+**Is this affiliated with Arch Linux?**
+No, and Arch would like you to know that too. auryn uses Arch's ISO,
+Arch's repos and Arch's tools, the way a hermit crab uses a shell.
+
+**Why not archinstall?**
+archinstall has a menu, a config format, translations and a team. auryn
+has me, and I'm busy. Choose wisely.
+
+**Why bash?**
+Because it's there, on every Arch ISO ever made. Like Everest, but with
+more quoting.
+
+**Where's the config file?**
+You're looking at it. It's called [`packages`](packages), plus
+[`rootfs/`](rootfs). Or [`auryn`](auryn), if you're brave. There is no
+YAML. There will never be YAML.
+
+**Can I have GNOME?**
+You can have whatever you like. Not here.
+
+**Does it do BIOS? Secure boot? Dual boot? Btrfs? Snapshots? A swap partition?**
+No. No. No. No. No. No. The Law of Fives was violated there, and I
+apologise to Eris.
+
+**Will you add my feature?**
+Let me check. No.
+
+**It wiped the wrong disk.**
+It showed you the disk's partitions, then made you type its name. Twice
+told is fair warned. We'll have no trouble here.
+
+**What happens when it breaks?**
+The front falls off. That's not very typical, I'd like to make that
+point. Then [`test/vm`](test/vm), then a fix, then a test that would
+have caught it, which is the only kind of apology a shell script can
+make.
+
+**Is it secure?**
+LUKS2 with argon2id, a signed package repo, no listening services, and a
+lock screen that has been attacked more thoroughly than my self-esteem.
+Which is to say: it's as secure as a laptop you left in a pub. Lock it.
+
+**Why is the README longer than the script?**
+Priorities.
+
+**Who is Bob?**
+If you have to ask, you haven't got Slack. If you've got Slack, you
+don't need to ask. Either way, $1, please.
+
+**Who is Falkor?**
+The luckdragon. See [The genie](#the-genie). If you had to ask, see
+also the film, and reconsider your childhood.
+
+**Is it called auryn because it does what you wish?**
+It's called auryn because it does what *I* wish, and the amulet looked
+nice. Michael Ende disliked the film enough to take it to court. He'd
+have liked this even less, and he'd have been right.
+
+**Why does the installer quote Morla?**
+We don't even care whether or not we care. That's why.
+
+**Is any of this true?**
+Yes. No. Fnord.
+
 ## Caveats
 
 - The disk is wiped. All of it. That's the point. Kallisti.
@@ -623,8 +717,14 @@ are Eris's, and she'll want them back.
 <tr>
 <td width="50%">
 
-**The Neverending Story**, for the name, the amulet, the Nothing, and a
-lifelong suspicion that a stolen book beats a bought one. And
+**The Neverending Story**, the book (Michael Ende, 1979) and the film
+(Wolfgang Petersen, 1984), which is the whole theme, in case the snakes
+and the dragon were too subtle: for the name, the amulet, the Nothing,
+Falkor, Morla, the Rockbiter and his big, strong hands, Gmork, the Southern
+Oracle, Artax (we don't talk about Artax), and a lifelong suspicion that
+a stolen book beats a bought one. If you've never seen it, go and see it
+now. auryn will still be here. auryn is always here. That's the
+problem. And
 **suckless**, **9front** and every other small, stubborn, faintly
 unhinged project that ever said no to a feature request and meant it.
 I've never said no to a feature request. I've never *had* a feature
@@ -637,11 +737,13 @@ request. One day.
 
 ### Where the pictures came from
 
-- AURYN, the installer's terminal and the oracle were drawn for this
-  repo, in python (which isn't bash, so the scripts live elsewhere, like
-  a relative nobody talks about), and are ISC like everything else
-- the screenshots and the tour are auryn's own VM, through qemu's
-  monitor
+- the gold and silver AURYN up top, after the film's, and the oracle
+  were drawn for this repo, in python (which isn't bash, so the scripts
+  live elsewhere, like a relative nobody talks about), and are ISC like
+  everything else
+- the screenshots, the tour and the ISO's gif are auryn's own VM,
+  through qemu's monitor. The wifi networks in the gif are imaginary,
+  which is the best kind
 - the ascii AURYN that greets you on the ISO is traced from
   [AURYN](https://commons.wikimedia.org/wiki/File:AURYN.png) by Ariel,
   CC BY-SA 3.0, and so is CC BY-SA 3.0 itself
@@ -667,7 +769,12 @@ It's a cry for help.
 *Hail Eris. All hail Discordia. Fnord.*
 
 <sub>no animals were harmed in the making of this installer. two snakes
-are eating each other, but they started it</sub>
+are eating each other, but they started it. a luckdragon was mildly
+inconvenienced</sub>
+
+<img src="assets/falkor-home.gif" width="280" alt="Falkor, flying home">
+
+*But that is another story, and shall be told another time.*
 
 <img src="https://capsule-render.vercel.app/api?type=waving&color=0:e2a91b,45:3a1f86,100:140a2e&height=90&section=footer" alt="" width="100%">
 

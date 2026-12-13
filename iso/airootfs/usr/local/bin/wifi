@@ -23,11 +23,11 @@ for _ in 1 2 3 4 5; do
 	done
 	sleep 1
 done
-[[ $st ]] || { echo "no wifi here"; exit 1; }
+[[ $st ]] || { echo "no wifi here. not even the neighbours'"; exit 1; }
 dev=$(prop "$st" Device Name)
 
 while :; do
-	echo "scanning on $dev..."
+	echo "listening to the aether on $dev, like Atreyu for a cure..."
 	busctl call "$IWD" "$st" "$IWD.Station" Scan 2>/dev/null || : # busy: one's on
 	sleep 1
 	while [[ $(prop "$st" Station Scanning) == true ]]; do sleep 0.5; done
@@ -66,8 +66,8 @@ while :; do
 		args=(--passphrase "$pass")
 	fi
 	if iwctl "${args[@]}" station "$dev" connect "${names[n]}"; then
-		echo "joined ${names[n]}"
+		echo "joined ${names[n]}. good luck found you"
 		exit 0
 	fi
-	echo "couldn't join ${names[n]}: wrong passphrase, or out of range"
+	echo "couldn't join ${names[n]}: wrong passphrase, out of range, or the Nothing got there first"
 done
