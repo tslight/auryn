@@ -20,7 +20,7 @@ jobs:
   lint:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: shellcheck
         run: shellcheck -S warning auryn survey test/vm test/checks
       - name: bash -n
@@ -31,17 +31,15 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 120
     steps:
-      - uses: actions/checkout@v4
-
-      # the ISO, the disk image and the package cache want ~10G; the
-      # runner's preinstalled toolchains are in the way
-      - name: room
-        run: |
-          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache
-          df -h /
+      - uses: actions/checkout@v7
 
       - name: kvm
         run: test -c /dev/kvm || { echo "no /dev/kvm on this runner"; exit 1; }
+
+      # passt, the VM's network, sandboxes itself in a user namespace as
+      # nobody; ubuntu's apparmor forbids those, containers included
+      - name: user namespaces
+        run: sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
 
       - name: install and check
         run: |
@@ -54,7 +52,7 @@ jobs:
 
       - name: logs
         if: failure()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: vm-logs
           path: ${{ runner.temp }}/cache/*.log
