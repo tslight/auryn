@@ -1,0 +1,9 @@
+# slow disks may only hold so much unwritten data, however much RAM there
+# is: otherwise a copy to a usb stick "finishes" at once and then sync,
+# eject or suspend sit for minutes writing it. 256MB for removable disks
+# and sd cards and emmc; 16MB for usb disks, so ejecting is quick. not
+# optical drives: removable, but nothing is written to them like this.
+ACTION=="add|change", SUBSYSTEM=="block", ENV{DEVTYPE}=="disk", KERNEL!="sr[0-9]*", ATTR{removable}=="1", ATTR{bdi/strict_limit}="1", ATTR{bdi/max_bytes}="268435456"
+ACTION=="add|change", SUBSYSTEM=="block", ENV{DEVTYPE}=="disk", KERNEL=="mmcblk[0-9]*", ATTR{bdi/strict_limit}="1", ATTR{bdi/max_bytes}="268435456"
+# last: usb disks may also be removable
+ACTION=="add|change", SUBSYSTEM=="block", ENV{DEVTYPE}=="disk", ENV{ID_BUS}=="usb", KERNEL!="sr[0-9]*", ATTR{bdi/strict_limit}="1", ATTR{bdi/max_bytes}="16777216"

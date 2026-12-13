@@ -1,0 +1,46 @@
+# What auryn installs. It reads this file once, before installing:
+# words are package names, anything after a # is ignored, and line
+# breaks mean nothing. All of it goes to one pacstrap, along with what
+# the hardware needs (auryn's hardware() picks microcode, firmware,
+# video and wifi drivers, power and bluetooth daemons, and fwupd on
+# lenovos), so name only what you want; pacman brings dependencies.
+# moonchild isn't here: it comes after, from its repo or built.
+#
+# To add a package, add its name. To stop installing one, delete it or
+# put a # in front.
+
+# base: the lts kernel, for fewer surprises
+base linux-lts mkinitcpio sudo man-db terminus-font pacman-contrib
+# polkit: without it logind tells a desktop user no to everything. no
+# ctrl+alt+f2, no suspend (swayidle's, after 15m), no poweroff
+polkit
+
+# network
+iwd openssh wireless-regdb
+
+# memory
+zram-generator
+
+# desktop (moonchild drags in the rest). ttf-dejavu and pipewire-jack
+# are named so pacman doesn't pick other providers of ttf-font and jack.
+# the nerd font is where yazi's (and anything else's) icons come from.
+pipewire-pulse pipewire-jack ttf-dejavu ttf-dejavu-nerd
+librewolf mpv xdg-utils emacs-wayland ispell
+
+# terminal. vi is a symlink to nvim, in rootfs.
+7zip bat bottom chafa fd fzf git imagemagick jq lazygit lsd neovim
+poppler resvg ripgrep tmux yazi zoxide
+
+# building things: makepkg, and moonchild when its repo is down
+base-devel
+
+# not installed: take the # off to have them
+#
+# secure boot. make and enroll keys and sign the kernel images once, with
+# the firmware in setup mode; sbctl's pacman hook re-signs on updates:
+#   sbctl create-keys && sbctl enroll-keys -m && sbctl sign -s /boot/EFI/Linux/*.efi
+# sbctl
+#
+# firmware updates from lvfs, for machines other than lenovos (they get
+# it anyway): fwupdmgr refresh && fwupdmgr update
+# fwupd

@@ -1,0 +1,61 @@
+# test: lint every script, then install auryn into a VM and attack it.
+#
+# test/vm wants Arch (its OVMF path, its packages), so it runs as is in
+# an archlinux container on the runner, with the runner's KVM passed in.
+# weekly too: Arch moves on even when auryn doesn't.
+
+name: test
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+  schedule:
+    - cron: '23 5 * * 1'
+
+permissions:
+  contents: read
+
+jobs:
+  lint:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: shellcheck
+        run: shellcheck -S warning auryn survey test/vm test/checks
+      - name: bash -n
+        run: for f in auryn survey test/vm test/checks home/.bash_profile home/.bashrc; do bash -n "$f"; done
+
+  vm:
+    needs: lint
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+
+      # the ISO, the disk image and the package cache want ~10G; the
+      # runner's preinstalled toolchains are in the way
+      - name: room
+        run: |
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache
+          df -h /
+
+      - name: kvm
+        run: test -c /dev/kvm || { echo "no /dev/kvm on this runner"; exit 1; }
+
+      - name: install and check
+        run: |
+          mkdir -p "$RUNNER_TEMP/cache"
+          docker run --rm --privileged --device /dev/kvm \
+            -v "$PWD:/auryn:ro" -v "$RUNNER_TEMP/cache:/root/.cache/auryn" \
+            archlinux:latest bash -euo pipefail -c '
+              pacman -Syu --noconfirm --needed qemu-base edk2-ovmf passt libarchive curl perl >/dev/null
+              cd /auryn && test/vm'
+
+      - name: logs
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: vm-logs
+          path: ${{ runner.temp }}/cache/*.log
+          if-no-files-found: ignore

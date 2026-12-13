@@ -1,0 +1,402 @@
+#!/usr/bin/env bash
+# checks: run as root inside a system auryn installed, by test/vm check.
+# Prints a FAIL line for each thing that's wrong, then some numbers about
+# the boot, then CHECKS-OK or CHECKS-FAILED.
+#
+#   checks <user> <hostname> <password>
+#   checks <user> <hostname> <password> sysrq <e|i>
+#   checks <user> <hostname> <password> after <e|i>
+#
+# The login checks at the end attack the session (kill moonchild, sysrq,
+# restart getty), so they come last. sysrq e and i kill everything,
+# these checks too: test/vm runs them on their own, then logs in again and
+# runs after, which looks at what they left.
+
+set -uo pipefail # not -e: every check runs, failing or not
+user=$1 host=$2 pass=$3 home=/home/$1 failed=0
+
+fail() { echo "FAIL: $*"; failed=1; }
+# want <what's wrong if not> <command...>: the command must succeed
+want() { "${@:2}" >/dev/null 2>&1 || fail "$1"; }
+# never <what's wrong if so> <command...>: the command must fail
+never() { ! "${@:2}" >/dev/null 2>&1 || fail "$1"; }
+is() { [[ $1 == "$2" ]]; }
+
+# login: used by the checks at the end, and by sysrq and after
+# tty1 logs in by itself once per boot. after that, whatever ends the
+# login, it must come back asking for the password. moonchild quit on
+# purpose gives back the shell; anything else ends the login. locked, it
+# can't be quit at all. typed on tty1 as its keyboard would (root may push
+# input into any tty); keys for moonchild, which reads the keyboard
+# itself, the host presses on the guest's keyboard when asked: KEYS ...
+typeto() { perl -e 'open(my $t, "+<", "/dev/$ARGV[0]") or die "$!"; ioctl($t, 0x5412, $_) or die "$!" for split //, $ARGV[1]' "$@"; }
+type1() { typeto tty1 "$1"; }
+wait1() { local _; for _ in $(seq $((${WAIT:-20} * 2))); do "$@" && return 0; sleep 0.5; done; return 1; }
+press() { printf '\nKEYS %s\n' "$*"; sleep 2; } # a line of its own
+# the last keys these checks will see pressed: they kill everything
+lastpress() { printf '\nKEYS! %s\n' "$*"; sleep 120; }
+gettyon() { awk -v t="$1" '$1 == t' <<< "$(ps -C agetty -o tty=,args=)"; }
+getty1() { gettyon tty1; }
+askingon() { [[ $(gettyon "$1") && $(gettyon "$1") != *--autologin* ]]; }
+asking() { askingon tty1; }
+desktop() { pgrep -u "$user" -x moonchild >/dev/null; }
+gone() { ! desktop; }
+locked() { pgrep -u "$user" -x waylock >/dev/null; }
+unlocked() { ! locked; }
+shellon() { pgrep -u "$user" -t "$1" -x bash >/dev/null; }
+shell1() { shellon tty1; }
+vt() { [[ $(</sys/class/tty/tty0/active) == "$1" ]]; }
+one() { is "$(pgrep -c -u "$user" -x moonchild)" 1; }
+# login reads the password with echo off, flushing what came before: wait
+# for that, or the password is typed into nothing
+# agetty turns echo off too, reading the name: so login, and echo off
+secreton() { grep -qx login <<< "$(ps -t "$1" -o comm=)" && [[ $(stty -F "/dev/$1" -a) == *" -echo "* ]]; }
+loginon() { # loginon <tty> <password>: at its login prompt
+	sleep 1; typeto "$1" "$user"$'\n'
+	wait1 secreton "$1" || { fail "$1 never asked for the password"; return; }
+	typeto "$1" "$2"$'\n'
+}
+login1() { loginon tty1 "$1"; }
+# after <what> [seconds]: tty1 asks for the password, and moonchild
+# stays gone
+after() {
+	WAIT=${2:-20} wait1 asking || { fail "tty1 isn't asking for a password after $1: $(getty1)"; ps -eo pid,ppid,stat,tty,user,wchan:20,args | awk 'NR==1 || /login|agetty|moonchild|bash/'; }
+	sleep 3
+	never "$1 logged $user back in"   desktop
+}
+in1() { # in1 <what>: log in on tty1, and moonchild starts
+	login1 "$pass"
+	want "logging in $1 doesn't start moonchild" wait1 desktop
+	sleep 3 # its keyboard
+}
+keysof() { local i c k=(); for ((i = 0; i < ${#1}; i++)); do c=${1:i:1}; [[ $c == ' ' ]] && c=spc; k+=("$c"); done; echo "${k[*]}"; }
+
+# what moonchild's children see: to talk to it as they would
+waylandenv() { tr '\0' '\n' < "/proc/$(pgrep -u "$user" -xo swayidle)/environ" | grep -E '^(WAYLAND_DISPLAY|XDG_RUNTIME_DIR)='; }
+lockup() { # lockup <what>: lock moonchild, from its keyboard
+	press meta_l-alt-l
+	want "mod+alt+l doesn't lock $1" wait1 locked
+}
+unlock() { # unlock <what>: type the password at the lock screen
+	# shellcheck disable=SC2046
+	press $(keysof "$pass") ret
+	want "the password doesn't unlock $1" wait1 unlocked
+}
+result() { if (( failed )); then echo CHECKS-FAILED; else echo CHECKS-OK; fi; }
+# the moonchild under test, if test/vm was given one
+undertest() {
+	mount --mkdir -t 9p -o trans=virtio,ro moonchild /run/moonchild-src 2>/dev/null || return 0
+	cmp -s /run/moonchild-src/moonchild /usr/bin/moonchild && return
+	install -m 0755 /run/moonchild-src/moonchild /usr/bin/moonchild
+	echo "moonchild: MOONCHILD_SRC's"
+}
+
+# sysrq e and i, at the lock screen: each a boot of its own
+case ${4:-} in
+sysrq)
+	echo "== sysrq $5"
+	undertest
+	if ! desktop; then in1 "for sysrq $5"; fi
+	lockup "for sysrq $5"
+	(( failed )) && { result; exit; }
+	lastpress "alt-sysrq-$5" # killed here
+	exit ;;
+after)
+	echo "== after sysrq $5"
+	after "sysrq $5" 60
+	never "sysrq $5 left a shell on tty1" shell1
+	never "sysrq $5 left $user anything on tty1" pgrep -u "$user" -t tty1
+	result
+	exit ;;
+esac
+
+echo "== checks"
+
+# the desktop
+want "system isn't running cleanly"   is "$(systemctl is-system-running)" running
+want "hostname isn't $host"           is "$(</etc/hostname)" "$host"
+want "moonchild isn't running"        pgrep -x moonchild
+want "moonchild hasn't the keymap"    grep -qxz XKB_DEFAULT_LAYOUT=gb "/proc/$(pgrep -xo moonchild)/environ"
+parent() { ps -o comm= -p "$(awk '{print $4}' "/proc/$1/stat")"; }
+# tty1 logged the user in by itself and .bash_profile started moonchild
+mc=$(pgrep -u "$user" -xo moonchild)
+want "moonchild isn't on tty1"        is "$(ps -o tty= -p "$mc")" tty1
+want "moonchild isn't the login's"    is "$(parent "$mc")" bash
+want "moonchild hasn't .bash_profile" grep -qxz EDITOR=vi "/proc/$mc/environ"
+want "no autologin marker"            test -e /run/autologin
+never "greetd is still here"          pacman -Q greetd
+never "there's a greeter user"        getent passwd greeter
+want "librewolf isn't the browser"    is "$(runuser -u "$user" -- xdg-mime query default x-scheme-handler/https)" librewolf.desktop
+want "no nerd font for yazi's icons"  sh -c 'fc-list :charset=f07b family | grep -q Nerd'
+
+# the user
+want "$user isn't in wheel"           sh -c "id -nG '$user' | grep -qw wheel"
+want "home isn't private"             is "$(stat -c %a "$home")" 700
+never "root owns files in home"       sh -c "find '$home' -user root | grep -q ."
+want "no librewolf overrides"         test -f "$home/.config/librewolf/librewolf/librewolf.overrides.cfg"
+# the vm has less than 8GB, so it gets librewolf's low-RAM prefs
+want "no low-RAM prefs on a small machine" grep -q '^// --- Low RAM only ---' "$home/.config/librewolf/librewolf/librewolf.overrides.cfg"
+never "a .lowram file was left behind" sh -c "find '$home' /etc -name '*.lowram' | grep -q ."
+want "faillock still denies after 3"  grep -qx 'deny = 5' /etc/security/faillock.conf
+
+# config
+want "the ISO's wifi didn't come over"  grep -qx Passphrase=fnordfnord /var/lib/iwd/aurynwifi.psk
+want "iwd's profiles aren't private"  is "$(stat -c %a /var/lib/iwd /var/lib/iwd/aurynwifi.psk | paste -sd' ')" "700 600"
+want "no wifi regulatory domain"      grep -qx 'WIRELESS_REGDOM="GB"' /etc/conf.d/wireless-regdom
+want "no librewolf policies"          test -f /etc/librewolf/policies/policies.json
+want "rootfs lost to a package"       grep -qx 'options = discard=pages' /etc/systemd/zram-generator.conf
+want "zram swap isn't on"             sh -c 'swapon --show=NAME --noheadings | grep -qx /dev/zram0'
+want "makepkg builds on two cores"    is "$(bash -c 'source /etc/makepkg.conf; for f in /etc/makepkg.conf.d/*.conf; do source "$f"; done; echo "$MAKEFLAGS"')" "-j$(nproc)"
+want "ssh has no keepalive"           sh -c 'ssh -G fnord | grep -qx "serveraliveinterval 15"'
+never "something listens for mDNS/LLMNR" sh -c 'ss -Hlntu | grep -qE ":(5353|5355)\b"'
+
+# packages: only what this hardware wants
+never "all of linux-firmware is here" pacman -Q linux-firmware
+never "tlp without a battery"         pacman -Q tlp
+want "base-devel isn't installed"     pacman -Q base-devel
+never "earlyoom is still here"        pacman -Q earlyoom
+want "polkit isn't running"           systemctl is-active polkit
+# moonchild from its own repo, signed, and pacman takes nothing else
+fpr=$(cut -d: -f1 /usr/share/pacman/keyrings/moonchild-trusted 2>/dev/null)
+want "no moonchild repo key"          test -n "$fpr"
+want "pacman doesn't know the key"    pacman-key --list-keys "$fpr"
+want "the moonchild repo isn't signed only" is "$(awk '/^\[/{s=$0} s=="[moonchild]" && /^SigLevel/{print $3}' /etc/pacman.conf)" Required
+want "moonchild isn't from its repo"  sh -c "pacman -Sl moonchild | grep -q 'installed'"
+# the power key, by the keyboard on the macbooks: suspend, not off
+login1prop() { busctl get-property org.freedesktop.login1 /org/freedesktop/login1 org.freedesktop.login1.Manager "$1"; }
+want "the power key powers off"       is "$(login1prop HandlePowerKey)" 's "suspend"'
+want "holding it down doesn't"        is "$(login1prop HandlePowerKeyLongPress)" 's "poweroff"'
+# installed as a macbook air (test/vm says so): its settings, no others'
+want "no settings for the air"        test -f /etc/tlp.d/10-macbookair6-1.conf
+never "the pro's settings on the air" test -e /etc/tlp.d/10-macbookpro11-4.conf
+# tlp 1.11 reads _ON_AC and _ON_BAT as performance and balanced only:
+# power-saver would lose what has no fallback
+never "the air's tlp has pre-1.11 names" grep -qE '^[A-Z_0-9]+_ON_(AC|BAT)(_[A-Z_]+)?=' /etc/tlp.d/10-macbookair6-1.conf
+# what the desktop may ask logind for, asked from its login session
+insession() { # insession <command...>: as $user, in moonchild's session
+	local procs
+	procs=/sys/fs/cgroup$(cut -d: -f3- "/proc/$(pgrep -u "$user" -xo moonchild)/cgroup")/cgroup.procs
+	sh -c 'echo $$ > "$1"; shift; exec runuser -u "$@"' _ "$procs" "$user" -- "$@"
+}
+logind() { insession busctl call org.freedesktop.login1 /org/freedesktop/login1 org.freedesktop.login1.Manager "$1"; }
+want "the desktop can't suspend"      is "$(logind CanSuspend)" 's "yes"'
+want "the desktop can't power off"    is "$(logind CanPowerOff)" 's "yes"'
+
+# out of memory: systemd-oomd watches the user's app.slice, where moonchild
+# starts apps, and nothing else. start an app the way moonchild does and see
+# that oomd is watching it.
+uid=$(id -u "$user")
+want "systemd-oomd isn't running"     systemctl is-active systemd-oomd
+want "oomd waits 30s, not 10s"        sh -c 'oomctl dump | grep -q "Default Memory Pressure Duration: 10s"'
+runuser -u "$user" -- env XDG_RUNTIME_DIR="/run/user/$uid" \
+	systemd-run --user --scope --slice=app.slice --collect --quiet -- sleep 30 &
+sleep 2
+want "oomd isn't watching app.slice"  sh -c "oomctl dump | grep -q 'user@$uid.service/app.slice'"
+never "oomd could kill the session"   sh -c "oomctl dump | grep -E 'Path: ' | grep -v 'app.slice'"
+
+# boot and disk
+want "systemd-boot isn't installed"   bootctl is-installed
+want "no fallback UKI"                test -f /boot/EFI/Linux/arch-linux-lts-fallback.efi
+want "root isn't mounted noatime"     sh -c 'findmnt -no OPTIONS / | grep -q noatime'
+want "the swapfile isn't on"          sh -c 'swapon --show=NAME --noheadings | grep -qx /swapfile'
+want "swap is trimmed whole at boot"  grep -q '^/swapfile .*discard=pages' /etc/fstab
+# the luks header's flags, and what the kernel actually got from them
+want "luks doesn't allow discards"    sh -c 'dmsetup table root | grep -q allow_discards'
+want "dm-crypt queues reads"          sh -c 'dmsetup table root | grep -q no_read_workqueue'
+want "dm-crypt queues writes"         sh -c 'dmsetup table root | grep -q no_write_workqueue'
+want "discards don't reach the disk"  test "$(</sys/block/dm-0/queue/discard_max_bytes)" -gt 0
+want "fstrim failed"                  fstrim /
+
+# speed and memory
+want "kernel isn't fully preemptible" grep -q '(full)' /sys/kernel/debug/sched/preempt
+want "stop timeout isn't 10s"         is "$(systemctl show -p DefaultTimeoutStopUSec --value)" 10s
+want "dirty ratio isn't 10"           is "$(sysctl -n vm.dirty_ratio)" 10
+want "dirty background isn't 3"       is "$(sysctl -n vm.dirty_background_ratio)" 3
+want "vfs cache pressure isn't 50"    is "$(sysctl -n vm.vfs_cache_pressure)" 50
+want "kernel pointers aren't hidden"  is "$(sysctl -n kernel.kptr_restrict)" 2
+want "sysrq keys aren't all on"       is "$(sysctl -n kernel.sysrq)" 1
+want "wdat_wdt isn't blacklisted"     sh -c 'modprobe -c | grep -qx "blacklist wdat_wdt"'
+# the vm has less than 8GB
+want "huge pages aren't opt-in"       grep -q '\[madvise\]' /sys/kernel/mm/transparent_hugepage/enabled
+want "journal isn't capped at 100M"   sh -c 'systemd-analyze cat-config systemd/journald.conf | grep -qx SystemMaxUse=100M'
+want "coredumps aren't cleared at 3d" grep -qx 'e /var/lib/systemd/coredump - - - 3d' /etc/tmpfiles.d/coredump.conf
+never "coredumps are off"             test -e /etc/systemd/coredump.conf.d/none.conf
+
+echo "== boot"
+systemd-analyze
+# how long the initrd took to mount the real root, and to hand over to it
+journalctl -b -o short-monotonic --no-pager | awk '$3 == "archlinux" && /cryptsetup|Cryptography|sysroot|[Mm]ount|rate.limit|Switching root|initrd-root-fs|initrd.target/'
+systemd-analyze critical-chain getty@tty1.service
+systemd-analyze blame --no-pager | grep -v '\.device$' | head -8
+du -h /boot/EFI/Linux/*.efi
+systemctl --failed --no-legend
+
+echo "== login"
+undertest
+
+# the getty's drop-in, run as systemd would, with a stand-in agetty that
+# says what it was asked to do, and a /run of its own: autologin once,
+# then never; and never when the marker can't be written (fail closed)
+dropin=/etc/systemd/system/getty@tty1.service.d/autologin.conf
+gettysh=$(sed -n "s/^ExecStart=-\/bin\/sh -c '\(.*\)'$/\1/p" "$dropin" | sed 's/\$\$/$/g')
+want "tty1's getty hasn't the drop-in" sh -c "systemctl show -p DropInPaths --value getty@tty1 | grep -qw '$dropin'"
+want "tty1's getty doesn't run it"    sh -c "systemctl show -p ExecStart --value getty@tty1 | grep -q /run/autologin"
+stub=$(mktemp -d)
+printf '#!/bin/sh\necho "$@"\n' > "$stub/agetty"; chmod +x "$stub/agetty"
+trial() { # trial <how /run starts> <runs>: what each run of the getty does
+	unshare -m sh -c 'mount -t tmpfs -o "$1" none /run || exit 1; shift
+		for _ in $(seq "$1"); do PATH="$2:$PATH" TERM=linux sh -c "$3"; done' _ "$@" "$stub" "$gettysh"
+}
+want "the getty's script is missing"  test -n "$gettysh"
+want "first getty doesn't log in"     is "$(trial mode=755 1)" "--autologin $user --noreset --noclear - linux"
+want "the getty logs in twice"        is "$(trial mode=755 3 | grep -c autologin)" 1
+want "the 2nd getty doesn't ask"      is "$(trial mode=755 2 | tail -1)" "--noreset --noclear - linux"
+want "unwritable /run logs in"        is "$(trial ro 1)" "--noreset --noclear - linux"
+rm -rf "$stub"
+for t in tty2 tty3 tty6 ttyS0; do
+	never "$t logs in by itself"      sh -c "systemctl cat getty@$t serial-getty@$t 2>/dev/null | grep -q autologin"
+done
+# the marker: root's, in root's /run. $user can't take it away
+want "/run isn't root's alone"        is "$(stat -c %U:%a /run)" root:755
+want "the marker isn't root's"        is "$(stat -c %U /run/autologin)" root
+runuser -u "$user" -- rm -f /run/autologin 2>/dev/null
+want "$user removed the marker"       test -e /run/autologin
+
+# a moonchild that ends any way but a quit ends the login with it
+pkill -USR1 -u "$user" -x moonchild   # swayidle's: the displays off
+sleep 2
+want "SIGUSR1 ended moonchild"        desktop
+press shift                           # on again
+first=1
+for sig in KILL TERM HUP INT SEGV ABRT; do # killed, told to go, crashed
+	(( first )) || in1 "before SIG$sig"
+	first=0
+	pkill -"$sig" -u "$user" -x moonchild
+	after "SIG$sig" 30
+	never "SIG$sig left a shell"      shell1
+done
+
+login1 "not $pass"; sleep 5
+never "a wrong password got in"       desktop
+never "a wrong password left a shell" shell1
+systemctl restart getty@tty1
+after "getty restarting"
+
+in1 "with the password"
+mc=$(pgrep -u "$user" -xo moonchild)
+want "moonchild isn't back on tty1"   is "$(ps -o tty= -p "$mc")" tty1
+
+# locked: no quitting, no wrong password
+lockup ""
+press meta_l-ctrl-backspace
+press ctrl-alt-backspace
+want "moonchild quit while locked"    desktop
+want "the lock went away by itself"   locked
+# shellcheck disable=SC2046
+press $(keysof "not $pass") ret; sleep 3
+want "a wrong password unlocked"      locked
+# nothing runs from the lock screen but volume and brightness: no
+# terminal to type into blind, no screenshot. (unlocked, both work: see
+# below)
+shots() { find "$home" -path '*/scrot/*.png' 2>/dev/null | wc -l; }
+before=$(shots)
+press meta_l-t
+# shellcheck disable=SC2046
+press $(keysof "touch locked") ret
+press print
+sleep 3
+never "mod+t opened a terminal while locked" pgrep -u "$user" -x foot
+never "typing blind ran a command"    test -e "$home/locked"
+want "print took a screenshot while locked" is "$(shots)" "$before"
+want "the lock went away typing blind" locked
+# another console, from the lock screen: it asks for the password (and
+# logs in to a shell, not a second desktop), and coming back it's locked
+press ctrl-alt-f2
+want "ctrl+alt+f2 doesn't switch"     wait1 vt tty2
+want "tty2 doesn't ask for a password" wait1 askingon tty2
+sleep 1
+loginon tty2 "$pass"
+want "logging in on tty2 doesn't work" wait1 shellon tty2
+sleep 2
+want "tty2 started another moonchild" one
+typeto tty2 $'logout\n'
+want "tty2 doesn't ask after logout"  wait1 askingon tty2
+press ctrl-alt-f1
+want "ctrl+alt+f1 doesn't switch back" wait1 vt tty1
+want "moonchild is unlocked after a vt switch" locked
+press meta_l-ctrl-backspace
+want "moonchild quit while locked, after a vt switch" desktop
+# the locker dies: moonchild stays locked, keys and all, until another
+# locker unlocks it
+pkill -KILL -u "$user" -x waylock
+sleep 2
+want "the locker dying took moonchild" desktop
+press meta_l-ctrl-backspace
+press ctrl-alt-backspace
+want "moonchild quit with its locker dead" desktop
+env=$(waylandenv)
+# shellcheck disable=SC2086
+runuser -u "$user" -- env $env setsid -f waylock -fork-on-lock >/dev/null 2>&1
+want "a new locker can't lock"        wait1 locked
+unlock "the new locker"
+# unlocked, the same keys do work: the locked test above means something
+shotted() { (( $(shots) > before )); }
+press print
+want "print doesn't take a screenshot" wait1 shotted
+press meta_l-t
+want "mod+t doesn't open a terminal"  wait1 pgrep -u "$user" -x foot
+pkill -u "$user" -x foot
+
+# unlocked: quitting gives the shell back, still logged in, and nothing
+# of the desktop left running
+press meta_l-ctrl-backspace
+want "mod+ctrl+backspace doesn't quit" wait1 gone
+sleep 3
+want "quitting logged $user out"      shell1
+never "quitting brought a login prompt" asking
+never "swayidle outlived moonchild"   pgrep -u "$user" -x swayidle
+# moonchild again, from that shell: guarded the same. ctrl+alt+backspace
+# quits too
+type1 $'moonchild\n'
+want "moonchild doesn't start from the shell" wait1 desktop
+sleep 3
+press ctrl-alt-backspace
+want "ctrl+alt+backspace doesn't quit" wait1 gone
+sleep 3
+want "ctrl+alt+backspace logged $user out" shell1
+# with jobs behind it, running and stopped, which a plain exit would
+# refuse to leave
+type1 $'sleep 1000 &\n'
+type1 $'sleep 1001\n'; sleep 1
+type1 $'\x1a'  # ctrl+z
+want "no stopped job in the shell"    wait1 sh -c "ps -u '$user' -o stat=,args= | grep -q '^T.*sleep 1001'"
+type1 $'moonchild\n'
+want "moonchild doesn't start from the shell again" wait1 desktop
+sleep 3
+lockup "from the shell"
+pkill -TERM -u "$user" -x moonchild
+after "moonchild from the shell ending while locked"
+never "moonchild from the shell ending while locked left a shell" shell1
+never "the shell's jobs outlived it"  pgrep -u "$user" -fx 'sleep 100[01]'
+
+# a quit, then logging out
+in1 "to log out"
+press meta_l-ctrl-backspace
+want "mod+ctrl+backspace doesn't quit again" wait1 gone
+sleep 3
+type1 $'logout\n'
+after "logging out"
+
+# alt+sysrq+k at the lock screen kills everything holding tty1 open:
+# moonchild, and logind too, which login is then left waiting on to close
+# the session (25s, systemd's d-bus timeout) before tty1 comes back
+in1 "once more"
+lockup "for sysrq k"
+press alt-sysrq-k
+after "sysrq k" 60
+never "sysrq k left a shell"          shell1
+
+# back as it was, for sysrq e and i
+in1 "for sysrq e and i"
+
+result

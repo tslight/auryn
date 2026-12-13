@@ -1,0 +1,31 @@
+[color]
+ui = true
+[diff]
+noprefix = true
+renames = false
+[push]
+default = current
+[alias]
+a = add -A
+b = branch -a
+cl = clone --single-branch --depth 1
+cc = checkout -b
+cb = checkout
+cm = commit -s -m
+d = diff --relative
+f = fetch --all
+ll = log --graph --oneline
+l = log --oneline -n 10
+s = status
+p = pull
+P = push
+[core]
+autocrlf = false
+whitespace = trailing-space,space-before-tab
+[pull]
+rebase = false
+[init]
+defaultBranch = main
+[user]
+name = "~Not Toby"
+email = oxff@sdf.org

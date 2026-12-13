@@ -1,0 +1,11 @@
+alias cp cp -i $@*
+alias mv mv -i $@*
+alias rm rm -i $@*
+alias df df -h $@*
+alias du du -h $@*
+alias mkdir mkdir -p $@*
+alias g git $@*
+alias l ls -a $@*
+alias ll ls -aFloh $@*
+alias pg pgrep -l $@*
+alias pingg ping google.com

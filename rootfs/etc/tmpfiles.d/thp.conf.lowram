@@ -1,0 +1,4 @@
+# under 8GB of RAM: transparent huge pages only for programs that ask for
+# them (madvise, as debian and ubuntu ship), not for everything, where
+# they can waste memory a small machine doesn't have
+w /sys/kernel/mm/transparent_hugepage/enabled - - - - madvise

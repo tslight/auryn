@@ -1,0 +1,8 @@
+
+// --- Low RAM only ---
+// Don't keep rendered back/forward pages in RAM
+user_pref("browser.sessionhistory.max_total_viewers", 0);
+// No preallocated content process
+user_pref("dom.ipc.processPrelaunch.enabled", false);
+// One content process per site instead of several
+user_pref("dom.ipc.processCount.webIsolated", 1);

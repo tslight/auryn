@@ -1,0 +1,119 @@
+#!/usr/bin/env bash
+# auryn survey: read-only snapshot of this system, to seed the installer.
+# Run as: sudo bash survey.sh > survey.txt 2>&1
+# Changes nothing. Secret-bearing files are listed by name only.
+
+set -u
+[ "$(id -u)" -eq 0 ] || { echo "run with sudo" >&2; exit 1; }
+
+USR=${SUDO_USER:-$(logname 2>/dev/null || echo root)}
+UHOME=$(getent passwd "$USR" | cut -d: -f6)
+
+# never print the contents of these
+SECRET='shadow|gshadow|passwd-|group-|ssh_host_|system-connections|credstore|private|\.key$|\.pem$|machine-id|subuid|subgid|gnupg|random-seed|\.pacnew|\.pacsave|wireguard|wpa_supplicant|iwd|\.psk$|secrets|credentials|passw|token|ipsec|openvpn|netctl|msmtp|netrc|davfs|smb|cifs'
+# never even list these (noise)
+NOISE='^/etc/(pacman\.d/gnupg|ssl/certs|ca-certificates|ld\.so\.cache|\.pwd\.lock|\.updated)'
+
+h() { printf '\n######## %s\n' "$*"; }
+show() { # show <file>: print text contents unless secret
+	if [[ $1 =~ $SECRET ]]; then echo "  [secret, contents withheld]"
+	elif [ -f "$1" ] && file -b "$1" | grep -q text; then sed 's/^/  | /' "$1"
+	else echo "  [non-text or missing]"
+	fi
+}
+
+h HARDWARE
+cat /sys/class/dmi/id/{sys_vendor,product_name,product_version} 2>/dev/null
+grep -m1 'model name' /proc/cpuinfo
+lspci -k 2>/dev/null | grep -A2 -Ei 'vga|3d|network|audio' | grep -v Subsystem
+uname -r
+
+h BOOT
+bootctl status 2>&1 | grep -Ei 'firmware|secure boot|product|current entry|default entry|^ *(title|id|source|linux|options)'
+efibootmgr 2>&1
+find /boot /efi -maxdepth 4 2>/dev/null
+h /etc/kernel/cmdline; cat /etc/kernel/cmdline 2>/dev/null
+h /proc/cmdline; cat /proc/cmdline
+h mkinitcpio; grep -vE '^\s*(#|$)' /etc/mkinitcpio.conf
+ls /etc/mkinitcpio.conf.d 2>/dev/null && for f in /etc/mkinitcpio.conf.d/*; do echo "$f"; show "$f"; done
+for f in /etc/mkinitcpio.d/*.preset; do echo "$f"; grep -vE '^\s*(#|$)' "$f"; done
+
+h DISKS
+lsblk -o NAME,FSTYPE,FSVER,SIZE,MOUNTPOINTS,PARTTYPENAME
+# mount options can carry passwords (cifs, davfs): masked
+mask() { sed -E 's/((pass(word)?|credentials|cred|user(name)?)=)[^,[:space:]]*/\1[withheld]/g'; }
+h fstab; grep -vE '^\s*(#|$)' /etc/fstab | mask
+h crypttab; grep -vE '^\s*(#|$)' /etc/crypttab 2>/dev/null | mask
+for d in $(lsblk -rno PATH,FSTYPE | awk '$2=="crypto_LUKS"{print $1}'); do
+	h "luks $d"
+	cryptsetup luksDump "$d" | grep -Ei 'version|cipher|pbkdf|memory|threads|time cost|key:|sector'
+done
+swapon --show; zramctl 2>/dev/null
+
+h LOCALE / TIME / KEYBOARD / HOST
+localectl
+timedatectl | grep -Ei 'zone|ntp'
+grep -vE '^\s*(#|$)' /etc/locale.gen
+cat /etc/locale.conf /etc/vconsole.conf 2>/dev/null
+cat /etc/hostname; grep -vE '^\s*(#|$)' /etc/hosts
+
+h USERS
+id "$USR"
+passwd -S root
+passwd -S "$USR"
+getent passwd root "$USR"
+grep -vE '^\s*(#|$)' /etc/sudoers
+for f in /etc/sudoers.d/*; do echo "$f"; show "$f"; done
+
+h SERVICES: system enabled
+systemctl list-unit-files --state=enabled --no-legend | awk '{print $1}'
+h SERVICES: system masked
+systemctl list-unit-files --state=masked --no-legend | awk '{print $1}'
+h SERVICES: user enabled
+find "$UHOME/.config/systemd/user" /etc/systemd/user -name '*.wants' -exec ls -1 {} + 2>/dev/null
+
+h LOGIN
+for f in /etc/systemd/system/getty@*.service.d/* /etc/greetd/*; do
+	[[ -e $f ]] || continue
+	echo "$f"; show "$f"
+done
+
+h PACKAGES: explicit
+pacman -Qqe
+h PACKAGES: explicit and not required by anything
+pacman -Qqett
+h PACKAGES: foreign / AUR
+pacman -Qqm
+h PACKAGES: counts
+echo "all: $(pacman -Qq | wc -l)  explicit: $(pacman -Qqe | wc -l)  deps: $(pacman -Qqd | wc -l)  orphans: $(pacman -Qqdt | wc -l)"
+h pacman.conf
+grep -vE '^\s*(#|$)' /etc/pacman.conf
+h mirrorlist
+grep -vE '^\s*(#|$)' /etc/pacman.d/mirrorlist | head
+
+h DRIFT: modified package config files, as diffs against the package original
+pacman -Qii | awk '/^MODIFIED/{print $2}' | while read -r f; do
+	echo; echo "=== $f ($(pacman -Qoq "$f"))"
+	if [[ $f =~ $SECRET|/etc/(passwd|group)$ ]]; then echo "  [secret/user db, withheld]"; continue; fi
+	pkg=$(pacman -Qoq "$f"); ver=$(pacman -Q "$pkg" | cut -d' ' -f2)
+	tar=
+	for t in /var/cache/pacman/pkg/"$pkg"-"$ver"-*.pkg.tar.*; do
+		[[ -e $t && $t != *.sig ]] && { tar=$t; break; }
+	done
+	if [ -n "$tar" ]; then diff -u <(bsdtar -xOf "$tar" "${f#/}" 2>/dev/null) "$f" | tail -n +3
+	else echo "  [no cached package, current contents:]"; show "$f"; fi
+done
+
+h DRIFT: other altered package files
+pacman -Qkk 2>&1 | grep -Ev ' 0 altered files|Modification time mismatch|No such file.*/usr/share/(doc|man|locale|help|info)'
+
+h DRIFT: unowned files under /etc
+comm -23 \
+	<(find /etc \( -type f -o -type l \) | grep -Ev "$NOISE" | sort) \
+	<(pacman -Qlq | sort -u) |
+while read -r f; do echo; echo "=== $f"; [ -L "$f" ] && echo "  -> $(readlink "$f")" || show "$f"; done
+
+h DRIFT: unowned files under /usr/local /opt
+find /usr/local /opt -type f 2>/dev/null
+
+h DONE

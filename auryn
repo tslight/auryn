@@ -1,0 +1,451 @@
+#!/usr/bin/env bash
+# auryn: do what you wish.
+#
+# From the Arch ISO to a moonchild desktop in one go. Asks the questions
+# up front, then runs unattended. Wipes the chosen disk.
+#
+#   rootfs/         copied onto the new system before pacstrap. a file must
+#                   be unowned or a package's config file (pacman keeps ours
+#                   and leaves its own as .pacnew); anything else it refuses.
+#   machines/<model>/ copied after rootfs/, onto the machine whose firmware
+#                   calls it <model> (/sys/class/dmi/id/product_name).
+#   home/           copied into the new user's home.
+#   packages        what pacstrap installs.
+#
+# A file in rootfs/ or home/ named <file>.lowram is added to the end of
+# <file> on machines with less than 8GB of RAM, and dropped on others.
+
+set -Eeuo pipefail
+trap 'die "line $LINENO: $BASH_COMMAND"' ERR
+
+MOONCHILD=${MOONCHILD:-https://github.com/tslight/moonchild}
+MOONCHILD_REPO=${MOONCHILD_REPO:-$MOONCHILD/releases/download/repo}
+SWAP=${SWAP:-4G}
+MINDISK=$(( 16 << 30 )) # bytes: the ESP, swap, everything installed, room
+KERNEL_ARGS=${KERNEL_ARGS:-} # extra, e.g. console=ttyS0
+PKGCACHE=${PKGCACHE:-}       # a package cache to reuse across installs
+SERVICES=(getty@tty1 iwd systemd-networkd systemd-resolved systemd-timesyncd
+          systemd-boot-update systemd-oomd fstrim.timer paccache.timer)
+MAYBE=(tlp power-profiles-daemon thermald bluetooth) # if hardware() picked them
+
+DIR=$(cd "$(dirname "$0")" && pwd)
+MNT=/mnt
+LOG=/tmp/auryn.log
+
+say() { printf '\033[1;35m:: %s\033[0m\n' "$*"; }
+die() { printf '\033[1;31mauryn: %s\033[0m\n' "$*" >&2; exit 1; }
+ch()  { arch-chroot "$MNT" "$@"; }
+
+# nvme0n1 -> nvme0n1p1, sda -> sda1
+part() { [[ $1 =~ [0-9]$ ]] && echo "${1}p$2" || echo "$1$2"; }
+
+ask() { # ask <var> <prompt> <regex>
+	local r
+	# no answer (ctrl+d, or answers piped in running out) is no: stop
+	while :; do
+		read -rp "$2: " r || die "no answer: stopping"
+		[[ $r =~ $3 ]] && break
+		echo "try again"
+	done
+	printf -v "$1" %s "$r"
+}
+
+secret() { # secret <var> <prompt>
+	local a b
+	while :; do
+		IFS= read -rsp "$2: " a || die "no answer: stopping"; echo
+		[[ $a ]] || { echo "can't be empty"; continue; }
+		IFS= read -rsp "again: " b || die "no answer: stopping"; echo
+		[[ $a == "$b" ]] && break
+		echo "they don't match"
+	done
+	printf -v "$1" %s "$a"
+}
+
+# the mirror we download from, not archlinux.org, which can be down or
+# slow on its own; and a few tries, so one blip doesn't count as offline
+# wifi drops and stalled mirrors abort a whole pacman transaction, but
+# what was downloaded is kept, so trying again is cheap
+retry() {
+	local try
+	for try in 1 2 3; do
+		"$@" && return
+		(( try < 3 )) || die "${FUNCNAME[1]} failed $try times"
+		say "${FUNCNAME[1]} failed, waiting for the network to try again"
+		for _ in {1..30}; do online && break; sleep 2; done
+	done
+}
+
+online() {
+	curl -sfI --max-time 10 --retry 3 --retry-all-errors \
+		https://geo.mirror.pkgbuild.com/ >/dev/null
+}
+
+# the same test as ~/etc's tangling, (memory-info) < 8000000 KB
+lowram() { (( $(awk '/^MemTotal:/ {print $2}' /proc/meminfo) < 8000000 )); }
+
+overlay() { # overlay <dir> <dest>: copy, then settle <file>.lowram files
+	local f
+	cp -a --no-preserve=ownership "$1/." "$2/"
+	while IFS= read -r -d '' f; do
+		f=${f#"$1"}
+		if lowram; then cat "$2$f" >> "$2${f%.lowram}"; fi
+		rm "$2$f"
+	done < <(find "$1" -name '*.lowram' -print0)
+}
+
+list() { awk '{sub(/#.*/, "")} {for (i = 1; i <= NF; i++) print $i}' "$@"; }
+
+preflight() {
+	(( EUID == 0 ))                         || die "run as root"
+	[[ -d /sys/firmware/efi ]]              || die "boot the ISO in UEFI mode"
+	command -v pacstrap >/dev/null          || die "run from the Arch ISO"
+	online || die "not online. for wifi: iwctl station wlan0 connect <network>"
+	[[ -f $DIR/packages && -d $DIR/rootfs && -d $DIR/home ]] || die "packages, rootfs or home missing"
+
+	# the passphrase is typed into the initramfs with this keymap, so it
+	# has to be typed with the same one now (on a serial line it's moot)
+	if [[ $(tty) == /dev/tty[0-9]* ]]; then
+		loadkeys "$(sed -n 's/^KEYMAP=//p' "$DIR/rootfs/etc/vconsole.conf")"
+	fi
+
+	# the ISO sets up its keyring and ranks mirrors at boot: let it finish.
+	# starting a unit that's already been and gone is a no-op.
+	systemctl start pacman-init.service
+	systemctl start reflector.service || true # offline is fine
+
+	# reflector picks recently synced mirrors, not near ones: put arch's
+	# geo-routed mirror first. pacstrap copies this to the new system.
+	grep -q '^Server = https://geo\.mirror' /etc/pacman.d/mirrorlist ||
+		sed -i '1i Server = https://geo.mirror.pkgbuild.com/$repo/os/$arch' /etc/pacman.d/mirrorlist
+
+	# a previous failed run may have left things mounted
+	umount -R "$MNT" 2>/dev/null || true
+	cryptsetup close root 2>/dev/null || true
+}
+
+# the disks it's safe to offer, one per line with size, bus and model;
+# the rest, and why, to stderr
+disks() {
+	local iso name type ro size
+	# the ISO's own medium, mounted or not (copytoram unmounts it)
+	iso=$(sed -n 's/.*archisosearchuuid=\([^ ]*\).*/\1/p' /proc/cmdline)
+	while read -r name type ro size; do
+		[[ $type == disk && $name != /dev/zram* ]] || continue
+		if [[ $iso ]] && grep -qx "$iso" <<< "$(lsblk -no UUID "$name")"; then
+			echo "  not $name: the Arch ISO is on it" >&2
+		elif grep -q . <<< "$(lsblk -no MOUNTPOINTS "$name")"; then
+			echo "  not $name: in use, mounted or swap" >&2
+		elif grep -qE 'crypt|lvm|raid' <<< "$(lsblk -no TYPE "$name")"; then
+			echo "  not $name: in use, an open luks, lvm or raid volume" >&2
+		elif (( ro )); then
+			echo "  not $name: read-only" >&2
+		elif (( size < MINDISK )); then
+			echo "  not $name: $(lsblk -dno SIZE "$name" | tr -d ' ') is too small" >&2
+		else
+			lsblk -dno NAME,SIZE,TRAN,MODEL -p "$name"
+		fi
+	done < <(lsblk -dbpno NAME,TYPE,RO,SIZE)
+}
+
+questions() {
+	local disks d
+	say "disk (everything on it will be destroyed)"
+	mapfile -t disks < <(disks)
+	(( ${#disks[@]} )) || die "no disk to install to"
+	select d in "${disks[@]}"; do [[ $d ]] && break; done
+	[[ ${d:-} ]] || die "no disk chosen: stopping"
+	DISK=${d%% *}
+
+	say "this machine"
+	ask HOST "hostname" '^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?$'
+
+	say "user"
+	# not a user or group the system has already (root, wheel, ...):
+	# useradd makes a group of the same name, after the disk's wiped
+	while ask USERNAME "username" '^[a-z_][a-z0-9_-]{0,31}$'
+	      getent passwd "$USERNAME" >/dev/null || getent group "$USERNAME" >/dev/null; do
+		echo "$USERNAME is taken"
+	done
+	secret PASSWORD "password (for the disk, the user and root)"
+
+	# what's on it now, so a wrong choice looks wrong
+	echo
+	lsblk -o NAME,SIZE,TYPE,FSTYPE,LABEL,PARTLABEL,MODEL "$DISK"
+	ask CONFIRM "type $DISK to wipe it and install" "^${DISK}\$"
+}
+
+disk() {
+	local esp luks
+	esp=$(part "$DISK" 1) luks=$(part "$DISK" 2)
+
+	say "partitioning $DISK"
+	wipefs -af "$DISK"
+	# the root partition's type lets systemd find and unlock it at boot
+	# (systemd-gpt-auto-generator), so the kernel needs no root= at all
+	sfdisk -q "$DISK" <<-EOF
+		label: gpt
+		size=1G, type=uefi
+		type=4f68bce3-e8cd-4db1-96e7-fbcaf984b709
+	EOF
+	udevadm settle
+
+	say "encrypting $luks"
+	printf %s "$PASSWORD" | cryptsetup -q luksFormat --type luks2 \
+		--pbkdf argon2id --pbkdf-memory 131072 --iter-time 500 "$luks" -
+	# --persistent keeps these in the luks header, for every boot: TRIM
+	# passes through, and i/o skips dm-crypt's queues, which only help
+	# spinning disks and add latency on an ssd
+	printf %s "$PASSWORD" | cryptsetup open --persistent --allow-discards \
+		--perf-no_read_workqueue --perf-no_write_workqueue \
+		--key-file - "$luks" root
+
+	mkfs.fat -F32 -n ESP "$esp"
+	mkfs.ext4 -qF /dev/mapper/root
+	mount /dev/mapper/root "$MNT"
+	mount --mkdir -o fmask=0077,dmask=0077 "$esp" "$MNT/boot"
+	mkdir -p "$MNT/boot/EFI/Linux"
+
+	mkswap -q -U clear --size "$SWAP" --file "$MNT/swapfile"
+
+	mkdir -p "$MNT/etc/kernel"
+	# preempt=full: linux-lts is built for voluntary preemption; full is
+	# what arch's own linux and cachyos run, and keeps the desktop smooth
+	# under load
+	echo "rw quiet loglevel=3 nowatchdog preempt=full zswap.enabled=0 $KERNEL_ARGS" > "$MNT/etc/kernel/cmdline"
+}
+
+# a battery of the machine's own, not a wireless mouse's (scope Device)
+laptop() {
+	local p
+	for p in /sys/class/power_supply/*; do
+		[[ -e $p/type ]] || continue
+		[[ $(<"$p/type") == Battery && $(cat "$p/scope" 2>/dev/null) != Device ]] && return
+	done
+	return 1
+}
+
+# what this machine's hardware wants, beyond packages
+hardware() {
+	local d v c drv f
+	local -A fw=([0x8086]=intel [0x1002]="amdgpu radeon" [0x10de]=nvidia
+	             [0x10ec]=realtek [0x14e4]=broadcom [0x168c]=atheros
+	             [0x17cb]=atheros [0x14c3]=mediatek [0x1013]=cirrus [0x104c]=ti
+	             # usb, where wifi dongles and bluetooth live: realtek,
+	             # mediatek, ralink (now mediatek), intel, atheros, broadcom
+	             [0bda]=realtek [0e8d]=mediatek [148f]=mediatek [8087]=intel
+	             [0cf3]=atheros [0a5c]=broadcom)
+	if grep -q GenuineIntel /proc/cpuinfo; then echo intel-ucode; fi
+	if grep -q AuthenticAMD /proc/cpuinfo; then echo amd-ucode linux-firmware-amd; fi
+	# a laptop. amd (the x13) is best left to the kernel's amd-pstate, with
+	# power-profiles-daemon on top; tlp fights it. intel (the x280, the
+	# macbooks) gets tlp, and intel's thermal daemon.
+	if laptop; then
+		if grep -q AuthenticAMD /proc/cpuinfo; then
+			echo power-profiles-daemon
+		else
+			echo tlp
+			# not on thinkpads with dytc: their firmware does it, and
+			# thermald sees dytc_lapmode and stops itself at once
+			if grep -q GenuineIntel /proc/cpuinfo &&
+			   [[ ! -e /sys/devices/platform/thinkpad_acpi/dytc_lapmode ]]; then
+				echo thermald
+			fi
+		fi
+	fi
+	# lenovo ships thinkpad bios, ec and dock updates through fwupd (lvfs)
+	if grep -qs LENOVO /sys/class/dmi/id/sys_vendor; then echo fwupd; fi
+	# the ISO loads bluetooth drivers, so an adapter shows up here
+	if compgen -G '/sys/class/bluetooth/hci*' >/dev/null; then echo bluez bluez-utils; fi
+	for d in /sys/bus/usb/devices/*/idVendor; do
+		[[ -e $d ]] || continue # no usb: the glob stays as is
+		for f in ${fw[$(<"$d")]:-}; do echo "linux-firmware-$f"; done
+	done
+	for d in /sys/bus/pci/devices/*; do
+		v=$(<"$d/vendor") c=$(<"$d/class")
+		drv=$(basename "$(readlink "$d/driver" 2>/dev/null)")
+		# only the firmware for the vendors actually here
+		for f in ${fw[$v]:-}; do echo "linux-firmware-$f"; done
+		# hardware video decode: libva picks whichever intel driver fits
+		if [[ $v == 0x8086 && $c == 0x03* ]]; then
+			echo libva-intel-driver intel-media-driver
+		fi
+		# sound open firmware: sof-audio-pci-intel-*, snd_sof_amd_*
+		if [[ $drv == *sof* ]]; then echo sof-firmware; fi
+		# broadcom wifi that brcmfmac doesn't drive (e.g. BCM4360) needs wl
+		if [[ $v == 0x14e4 && $c == 0x0280* && $drv != brcmfmac ]]; then
+			echo broadcom-wl-dkms linux-lts-headers
+		fi
+	done
+}
+
+strap() {
+	local pkgs
+	mapfile -t pkgs < <(list "$DIR/packages"; hardware | tr ' ' '\n' | sort -u)
+	# no firmware we recognise: have it all rather than none
+	[[ " ${pkgs[*]} " == *" linux-firmware-"* ]] || pkgs+=(linux-firmware)
+
+	pacman -Sy --needed --noconfirm archlinux-keyring
+
+	# before pacstrap, so the kernel's initramfs hook builds the UKIs from
+	# our preset, hooks and cmdline first time
+	overlay "$DIR/rootfs" "$MNT"
+	# and what's for this model alone: tlp tuned for one macbook is
+	# wrong for the next
+	local model
+	model=$(cat /sys/class/dmi/id/product_name 2>/dev/null) || :
+	if [[ $model && -d $DIR/machines/$model ]]; then
+		say "settings for this $model"
+		overlay "$DIR/machines/$model" "$MNT"
+	fi
+
+	# pacstrap's downloads land in, and come from, $PKGCACHE. not later
+	# ones: the new system's pacman downloads as alpm, and caches that
+	# can't chown (9p, a fat stick) refuse it.
+	if [[ $PKGCACHE ]]; then
+		mkdir -p "$MNT/var/cache/pacman/pkg"
+		mount --bind "$PKGCACHE" "$MNT/var/cache/pacman/pkg"
+	fi
+
+	say "installing ${#pkgs[@]} packages"
+	retry pacstrap -K "$MNT" "${pkgs[@]}"
+	if [[ $PKGCACHE ]]; then umount "$MNT/var/cache/pacman/pkg"; fi
+
+	genfstab -U "$MNT" >> "$MNT/etc/fstab"
+	sed -Ei 's#^(\S+\s+/\s+ext4\s+rw,)relatime#\1noatime#' "$MNT/etc/fstab"
+	# freed swap pages are trimmed too (fstrim only sees free space). pages,
+	# not plain discard, which also trims the whole swapfile at every boot
+	echo "/swapfile none swap defaults,discard=pages,pri=10 0 0" >> "$MNT/etc/fstab"
+}
+
+configure() {
+	local lang zone cc km layout model variant s
+	say "configuring"
+	echo "$HOST" > "$MNT/etc/hostname"
+	lang=$(sed -n 's/^LANG=//p' "$MNT/etc/locale.conf")
+	sed -i "s/^#\(${lang//./\\.} \)/\1/" "$MNT/etc/locale.gen"
+	ch locale-gen
+
+	# wifi's legal channels and power for the country of the timezone.
+	# without it the kernel sticks to the strictest rules, worldwide.
+	zone=$(readlink "$MNT/etc/localtime") zone=${zone#*zoneinfo/}
+	cc=$(awk -v z="$zone" '$3 == z {print $1; exit}' "$MNT/usr/share/zoneinfo/zone.tab")
+	if [[ $cc ]]; then sed -i "s/^#\(WIRELESS_REGDOM=\"$cc\"\)/\1/" "$MNT/etc/conf.d/wireless-regdom"; fi
+
+	# moonchild types with the console's keymap too, so the password is
+	# typed the same at the disk prompt and the lock screen. systemd's
+	# own table, as localectl uses: uk -> gb.
+	km=$(sed -n 's/^KEYMAP=//p' "$MNT/etc/vconsole.conf")
+	read -r _ layout model variant _ < <(awk -v k="$km" '$1 == k {print; exit}' \
+		"$MNT/usr/share/systemd/kbd-model-map") || true
+	if [[ ${layout:-} ]]; then
+		echo "XKB_DEFAULT_LAYOUT=$layout" >> "$MNT/etc/environment"
+		echo "XKB_DEFAULT_MODEL=$model" >> "$MNT/etc/environment"
+		if [[ $variant != - ]]; then echo "XKB_DEFAULT_VARIANT=$variant" >> "$MNT/etc/environment"; fi
+	fi
+	ch hwclock --systohc
+	sed -i 's/^#Color/Color/' "$MNT/etc/pacman.conf"
+
+	# tty1 logs the user in by itself once per boot, and .bash_profile
+	# starts moonchild there. after that (logging out, a crash ending the
+	# login, a sysrq kill, getty restarting) it asks for the password: a
+	# marker in /run, which only root can write and a reboot clears, says
+	# it's done.
+	install -D -m 0644 /dev/stdin "$MNT/etc/systemd/system/getty@tty1.service.d/autologin.conf" <<-EOF
+		[Service]
+		ExecStart=
+		ExecStart=-/bin/sh -c 'if [ ! -e /run/autologin ] && touch /run/autologin; then exec agetty --autologin $USERNAME --noreset --noclear - "\$\$TERM"; fi; exec agetty --noreset --noclear - "\$\$TERM"'
+	EOF
+
+	say "user $USERNAME and root"
+	ch useradd -m -G wheel -s /bin/bash "$USERNAME"
+	# root shares the password, so emergency mode has a way in
+	printf '%s:%s\n' "$USERNAME" "$PASSWORD" root "$PASSWORD" | ch chpasswd
+	install -m 0440 /dev/stdin "$MNT/etc/sudoers.d/wheel" <<< '%wheel ALL=(ALL:ALL) ALL'
+	# 5 wrong passwords before a 10 minute lockout, not 3: the lock screen
+	# counts too, and a fumbled password shouldn't cost a laptop
+	sed -i 's/^# *deny = 3$/deny = 5/' "$MNT/etc/security/faillock.conf"
+	grep -q '^deny = 5$' "$MNT/etc/security/faillock.conf" || die "faillock.conf has changed upstream"
+
+	for s in "${MAYBE[@]}"; do
+		if [[ -e $MNT/usr/lib/systemd/system/$s.service ]]; then SERVICES+=("$s"); fi
+	done
+	ch systemctl enable "${SERVICES[@]}"
+}
+
+# systemd-boot finds both UKIs in EFI/Linux by itself. the menu stays
+# hidden unless space is held, which is how to reach the fallback.
+boot() {
+	say "systemd-boot"
+	ch bootctl install
+	printf '%s\n' 'default arch-linux-lts.efi' 'timeout 0' 'editor no' > "$MNT/boot/loader/loader.conf"
+}
+
+moonchild() {
+	# its own repo, built and signed by its CI: once the key is in rootfs
+	# and the repo is up. anything unsigned or signed by anyone else and
+	# pacman refuses it, and the install stops.
+	if [[ -f $MNT/usr/share/pacman/keyrings/moonchild.gpg ]] &&
+	   curl -sfL -r 0-0 -o /dev/null "$MOONCHILD_REPO/moonchild.db"; then
+		say "moonchild, from its signed repo"
+		printf '\n[moonchild]\nSigLevel = Required\nServer = %s\n' "$MOONCHILD_REPO" >> "$MNT/etc/pacman.conf"
+		ch pacman-key --populate moonchild
+		retry ch bash -c 'pacman -Sy && pacman -Su --needed --noconfirm $(pacman -Slq moonchild)'
+		return
+	fi
+	say "building moonchild (no repo key in rootfs, or the repo is down)"
+	# one chroot: arch-chroot mounts a fresh /tmp each time
+	retry ch bash -euo pipefail -c '
+		u=$1 src=/var/tmp/moonchild
+		rm -rf "$src"
+		runuser -u "$u" -- git clone -q --depth 1 "$2" "$src"
+		cd "$src"
+		pacman -S --needed --noconfirm --asdeps $(runuser -u "$u" -- makepkg --printsrcinfo |
+			awk "/^\t(make)?depends = /{print \$3}")
+		runuser -u "$u" -- makepkg --noconfirm
+		pacman -U --noconfirm "$src"/*.pkg.tar.zst
+		rm -rf "$src"
+	' _ "$USERNAME" "$MOONCHILD"
+}
+
+home() {
+	say "dotfiles for $USERNAME"
+	overlay "$DIR/home" "$MNT/home/$USERNAME"
+	ch chown -R "$USERNAME:$USERNAME" "/home/$USERNAME"
+	# cp -a gave it home/'s mode (0755); useradd made it 0700
+	chmod 0700 "$MNT/home/$USERNAME"
+}
+
+wifi() {
+	# the networks iwd learned on the ISO (iwctl ... connect), passwords
+	# and all, so the new system joins the same wifi by itself
+	local f
+	for f in /var/lib/iwd/*.psk /var/lib/iwd/*.open /var/lib/iwd/*.8021x; do
+		[[ -e $f ]] || continue
+		install -d -m 0700 "$MNT/var/lib/iwd"
+		install -m 0600 "$f" "$MNT/var/lib/iwd/"
+	done
+}
+
+finish() {
+	ln -sf ../run/systemd/resolve/stub-resolv.conf "$MNT/etc/resolv.conf"
+	sync
+	umount -R "$MNT"
+	cryptsetup close root
+	say "done. take out the stick and reboot."
+	read -rp "reboot now? [Y/n] " r
+	[[ ${r,,} == n* ]] || systemctl reboot
+}
+
+preflight
+questions
+exec > >(tee "$LOG") 2>&1 # after the questions, so no secrets in the log
+timedatectl set-ntp true
+disk
+strap
+configure
+boot
+moonchild
+home
+wifi
+finish

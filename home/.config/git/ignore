@@ -1,0 +1,11 @@
+.DS_Store
+.localized
+desktop.ini
+*.swp
+*~
+*.o
+*.core
+\#*
+.\#*
+TAGS
+tags

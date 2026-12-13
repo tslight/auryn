@@ -1,0 +1,9 @@
+# keep laptop batteries between 75% and 80% charged, where they wear
+# slowest, on any that let us: thinkpads do, macbooks don't. the ec keeps
+# it from then on. for a full charge, once:
+#   echo 100 | sudo tee /sys/class/power_supply/BAT0/charge_control_end_threshold
+# start first: it has to stay below end (100 until now) as each is set.
+# change events too: thinkpad_acpi adds these files after the battery
+# appears, so on add they may not be there yet.
+ACTION!="remove", SUBSYSTEM=="power_supply", KERNEL=="BAT[0-9]", TEST=="charge_control_start_threshold", ATTR{charge_control_start_threshold}="75"
+ACTION!="remove", SUBSYSTEM=="power_supply", KERNEL=="BAT[0-9]", TEST=="charge_control_end_threshold", ATTR{charge_control_end_threshold}="80"

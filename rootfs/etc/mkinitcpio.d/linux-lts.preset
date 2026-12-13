@@ -1,0 +1,7 @@
+# two unified kernel images, found by systemd-boot in EFI/Linux: the usual
+# one, and a fallback with every module, for when the usual one won't boot
+ALL_kver="/boot/vmlinuz-linux-lts"
+PRESETS=('default' 'fallback')
+default_uki="/boot/EFI/Linux/arch-linux-lts.efi"
+fallback_uki="/boot/EFI/Linux/arch-linux-lts-fallback.efi"
+fallback_options="-S autodetect"

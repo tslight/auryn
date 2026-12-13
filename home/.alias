@@ -1,0 +1,39 @@
+alias df='df -h'
+alias du='du -h'
+alias e='emacs -nw'
+alias ec='emacsclient -c -a "" -nw'
+alias g=git
+alias l='ls -a'
+alias ll='ls -la'
+alias lg='lazygit'
+alias mkdir='mkdir -p'
+alias pg='pgrep -ail'
+alias pingg='ping -c 1 google.com'
+alias se=sudoedit
+alias pkgcl="sudo pacman -Scc"
+alias pkget="sudo pacman -S --needed"
+alias pkgfd="pacman -Ss"
+alias pkgin="pacman -Qqe"
+alias pkgrm="sudo pacman -Rnsc"
+alias pkgup="sudo pacman -Syyu"
+alias dropbox_sync_to_device='rclone sync dropbox: ~/db --progress'
+alias dropbox_sync_from_device='rclone sync ~/db dropbox: --progress'
+dropbox_mount() {
+    [ -z $1 ] && MAXSIZE="10G" || MAXSIZE=$1
+    /usr/bin/rclone mount dropbox: "$HOME/db" \
+		    --vfs-cache-mode full \
+		    --vfs-cache-max-size "$MAXSIZE" \
+		    --vfs-cache-max-age 900h \
+		    --vfs-read-ahead 128M \
+		    --buffer-size 64M \
+		    --dir-cache-time 1m \
+		    --poll-interval 30s \
+		    --log-level NOTICE
+}
+alias dropbox_unmount='fusermount3 -u $HOME/db'
+tmux_create_or_attach() {
+    [ -z "$TMUX" ] && \
+	{ tmux -q has-session && tmux attach -d || tmux -u; } || \
+	    { tmux new-session -d \; choose-tree -Zs; }
+}
+alias t=tmux_create_or_attach

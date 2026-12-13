@@ -1,0 +1,279 @@
+#!/usr/bin/env bash
+# vm: run auryn in qemu, unattended, then boot what it made and check it.
+#
+#   test/vm install   fresh disk, boot the Arch ISO, run auryn on it
+#   test/vm check     boot the installed disk, unlock, log in, look around
+#   test/vm look      boot the installed disk in a window, unlocked for you
+#   test/vm           install, then check
+#
+# The ISO's kernel is booted directly (still UEFI, via OVMF) so it can be
+# given a serial console, which this script types into. The repo is shared
+# read-only over 9p, so what's tested is the working tree, not GitHub.
+#
+# MOONCHILD_SRC=<checkout> builds moonchild there and has the checks run
+# that instead of the installed one, to test moonchild before it's pushed.
+#
+# needs: qemu-desktop edk2-ovmf (qemu-base will do, bar look), and passt
+# for networking that keeps up
+
+set -Eeuo pipefail
+trap 'echo "vm: line $LINENO: $BASH_COMMAND" >&2' ERR
+trap 'kill "${QEMU:-}" 2>/dev/null || :' EXIT
+trap 'exit 130' INT TERM # so the EXIT trap runs and takes qemu with it
+
+REPO=$(cd "$(dirname "$0")/.." && pwd)
+CACHE=${XDG_CACHE_HOME:-$HOME/.cache}/auryn
+MIRROR=${MIRROR:-https://geo.mirror.pkgbuild.com/iso/latest}
+MEM=${MEM:-1536M}
+CPUS=${CPUS:-2}
+DISKSIZE=${DISKSIZE:-20G}
+OVMF=/usr/share/edk2/x64
+# qemu's built-in slirp stalls under pacman's parallel downloads; passt doesn't
+NET=user; command -v passt >/dev/null && NET=passt
+MOONCHILD_SRC=${MOONCHILD_SRC:-}
+# qemu's monitor, for key presses the checks ask for: moonchild reads the
+# keyboard itself, so typing into a tty won't reach it
+MONPORT=${MONPORT:-45454} MONITOR=none
+
+# what auryn gets asked, and answers with
+HOST=fnord
+USERNAME=moon
+PASSWORD='hail eris 23'
+# a wifi profile, as iwctl leaves one on the ISO after connecting. not a
+# real network: checks auryn carries it over
+WIFI=aurynwifi WIFIPASS=fnordfnord
+
+ISO=$CACHE/archlinux-x86_64.iso DISK=$CACHE/disk.qcow2 VARS=$CACHE/vars.fd
+PKG=$CACHE/pkg # packages, kept between runs: delete it to start over
+LOG='' IN='' QEMU=''
+
+die() { echo "vm: $*" >&2; exit 1; }
+say() { printf '\033[1;35m:: %s\033[0m\n' "$*"; }
+
+deps() {
+	local c
+	for c in qemu-system-x86_64 bsdtar curl qemu-img; do
+		command -v "$c" >/dev/null || die "missing $c (pacman -S qemu-desktop edk2-ovmf)"
+	done
+	[[ -f $OVMF/OVMF_CODE.4m.fd ]] || die "missing OVMF (pacman -S edk2-ovmf)"
+	mkdir -p "$CACHE" "$PKG"
+	# pacman downloads as its unprivileged alpm user, which over 9p means
+	# the host's permissions apply. it's inside ~/.cache, so that's fine.
+	chmod 0777 "$PKG"
+}
+
+sum() { [[ -f $1 ]] && sha256sum < "$1" | cut -d' ' -f1; }
+
+# latest ISO, checked against the mirror's sums; offline, use what we have
+iso() {
+	local sums want
+	if sums=$(curl -sf "$MIRROR/sha256sums.txt"); then
+		want=$(awk '/archlinux-x86_64\.iso$/{print $1}' <<< "$sums")
+		if [[ $(sum "$ISO") != "$want" ]]; then
+			say "downloading the Arch ISO"
+			curl -fL --progress-bar -o "$ISO.part" "$MIRROR/archlinux-x86_64.iso"
+			[[ $(sum "$ISO.part") == "$want" ]] || die "ISO checksum mismatch"
+			mv "$ISO.part" "$ISO"
+		fi
+	fi
+	[[ -f $ISO ]] || die "no ISO and can't download one"
+	bsdtar -xOf "$ISO" arch/boot/x86_64/vmlinuz-linux > "$CACHE/vmlinuz"
+	bsdtar -xOf "$ISO" arch/boot/x86_64/initramfs-linux.img > "$CACHE/initramfs"
+}
+
+isoargs() { # the ISO's own kernel options, which say where to find it
+	bsdtar -xOf "$ISO" 'loader/entries/*' | awk '/^options/{$1=""; print; exit}'
+}
+
+# qemu with its serial line on a fifo we write to and a log we read. the
+# disk boots first whatever the firmware's variables say, and the nic has
+# no boot rom: the firmware never tries the network.
+start() { # start <name> <qemu args...>
+	local name=$1; shift
+	LOG=$CACHE/$name.log IN=$CACHE/$name.in
+	rm -f "$IN"; mkfifo "$IN"; : > "$LOG"
+	exec 3<>"$IN"
+	qemu-system-x86_64 -machine q35 -enable-kvm -cpu host -m "$MEM" -smp "$CPUS" \
+		-drive if=pflash,format=raw,readonly=on,file="$OVMF/OVMF_CODE.4m.fd" \
+		-drive if=pflash,format=raw,file="$VARS" \
+		-drive if=none,id=disk,format=qcow2,discard=unmap,file="$DISK" \
+		-device virtio-blk-pci,drive=disk,bootindex=1 \
+		-netdev "$NET",id=net -device virtio-net-pci,netdev=net,romfile= \
+		-serial stdio -monitor "$MONITOR" -no-reboot "$@" <&3 >"$LOG" 2>&1 &
+	QEMU=$!
+	MARK=0
+	say "$name: following $LOG"
+}
+
+# wait until the log, since the last send, matches an extended regex
+expect() { # expect <regex> [seconds]
+	local t=${2:-300}
+	until grep -qaE -- "$1" < <(tail -c +"$((MARK + 1))" "$LOG"); do
+		kill -0 "$QEMU" 2>/dev/null || die "qemu exited waiting for: $1"
+		(( t-- > 0 )) || die "timed out waiting for: $1"
+		sleep 1
+	done
+}
+
+send() { MARK=$(stat -c %s "$LOG"); printf '%s\r' "$1" >&3; }
+
+keys() { # keys <qemu key combo>...: pressed on the guest's keyboard
+	local k
+	exec 4<>"/dev/tcp/127.0.0.1/$MONPORT"
+	for k in "$@"; do printf 'sendkey %s\n' "$k" >&4; sleep 0.2; done
+	exec 4>&-
+}
+
+stop() { # wait for the guest to power off
+	local t=${1:-120}
+	while kill -0 "$QEMU" 2>/dev/null; do
+		(( t-- > 0 )) || { kill "$QEMU"; die "guest didn't power off"; }
+		sleep 1
+	done
+	exec 3>&-
+	rm -f "$IN"
+}
+
+fresh() {
+	iso
+	say "fresh disk and firmware vars"
+	rm -f "$DISK" "$CACHE/small.qcow2"
+	qemu-img create -qf qcow2 "$DISK" "$DISKSIZE"
+	# a second disk, too small to install to: auryn mustn't offer it
+	qemu-img create -qf qcow2 "$CACHE/small.qcow2" 2G
+	cp "$OVMF/OVMF_VARS.4m.fd" "$VARS"
+
+	# the firmware says it's an 11" macbook air: auryn must give it the
+	# air's own settings, from machines/ (qemu's ,, is a comma)
+	start install -display none -smbios type=1,product=MacBookAir6,,1 \
+		-cdrom "$ISO" \
+		-kernel "$CACHE/vmlinuz" -initrd "$CACHE/initramfs" \
+		-append "$(isoargs) console=ttyS0" \
+		-virtfs local,path="$REPO",mount_tag=auryn,security_model=none,readonly=on \
+		-virtfs local,path="$PKG",mount_tag=pkg,security_model=none \
+		-drive if=none,id=small,format=qcow2,file="$CACHE/small.qcow2" \
+		-device virtio-blk-pci,drive=small
+
+	expect 'archiso login:' 300
+	send root
+	expect 'archiso' 60
+	send "install -d -m 0700 /var/lib/iwd && printf '[Security]\\nPassphrase=$WIFIPASS\\n' > /var/lib/iwd/$WIFI.psk"
+	# answers: first disk, hostname, user, password twice, the disk name
+	# to confirm, and no to rebooting
+	send "mount --mkdir -t 9p -o trans=virtio auryn /root/auryn && mount --mkdir -t 9p -o trans=virtio,msize=1048576 pkg /root/pkg && printf '%s\n' 1 $HOST $USERNAME '$PASSWORD' '$PASSWORD' /dev/vda n | KERNEL_ARGS=console=ttyS0 PKGCACHE=/root/pkg /root/auryn/auryn; echo AURYN-\$?-DONE"
+	expect 'AURYN-[0-9]+-DONE' 5400
+	local rc
+	rc=$(tail -c +"$((MARK + 1))" "$LOG" | grep -aoE 'AURYN-[0-9]+-DONE' | tail -1 | tr -dc 0-9)
+	send poweroff
+	stop
+	(( rc == 0 )) || die "auryn failed ($rc), see $LOG"
+	grep -qa 'not /dev/vdb: 2G is too small' "$LOG" || die "auryn offered the small disk"
+	grep -qa '1) /dev/vda' "$LOG" || die "auryn didn't offer /dev/vda first"
+	grep -qa 'settings for this MacBookAir6,1' "$LOG" || die "auryn didn't see the macbook air"
+	say "install: ok"
+}
+
+boot() { # boot <name> [qemu args...]: up to unlocking the disk
+	[[ -f $DISK ]] || die "nothing installed, run: $0 install"
+	start "$@"
+	expect '[Pp]assphrase' 120 # encrypt or sd-encrypt's prompt
+	send "$PASSWORD"
+}
+
+serial() { # serial [seconds] [seconds]: log in on the serial console
+	expect "$HOST login:" "${1:-180}"
+	send "$USERNAME"
+	expect 'Password:' 30
+	send "$PASSWORD"
+	expect "@.*$HOST" "${2:-30}" # the prompt, whatever PS1 the dotfiles set
+}
+
+root() { # root <command>: su's, so root's password works too
+	send "su -c '$1'"
+	expect 'Password:' 30
+	send "$PASSWORD"
+}
+
+clean() { # without \r and the escapes systemd mixes in (OSC 3008 marks
+	# sessions starting and ending), which can land mid-line
+	tr -d '\r' | sed 's/\x1b\][^\x1b]*\x1b\\//g; s/\x1b\[[0-9;?]*[a-zA-Z]//g'
+}
+
+checks() { # checks [phase...]: test/checks as root, pressing the keys it asks
+	# for. it prints KEYS <combo>... and waits for what they should do;
+	# KEYS! are the last, which kill it
+	root "mountpoint -q /mnt || mount -t 9p -o trans=virtio auryn /mnt; /mnt/test/checks $USERNAME $HOST \"$PASSWORD\" $*"
+	local seen ask asks last
+	while :; do
+		expect 'KEYS!? [a-z0-9_ -]+|CHECKS-(OK|FAILED)' 600
+		sleep 0.5 # the rest of the line
+		seen=$(tail -c +"$((MARK + 1))" "$LOG" | clean)
+		MARK=$(stat -c %s "$LOG")
+		mapfile -t asks < <(grep -aoE 'KEYS!? [a-z0-9_ -]+' <<< "$seen" || :)
+		last=0
+		for ask in "${asks[@]}"; do
+			[[ $ask == 'KEYS!'* ]] && last=1
+			read -ra ask <<< "${ask#KEYS* }"
+			keys "${ask[@]}"
+		done
+		(( last )) && return
+		grep -qaE '^CHECKS-(OK|FAILED)' <<< "$seen" && break
+	done
+	# a failure stops here, with what the checks said
+	if grep -qa '^CHECKS-FAILED' <<< "$seen"; then
+		sed -n '/^== /,/^CHECKS-/p' "$LOG" | clean
+		die "check failed"
+	fi
+}
+
+check() {
+	# the repo again, for test/checks: on a slot of its own, so the disk
+	# stays where the firmware's boot entry expects it
+	local args=(-display none
+		-fsdev "local,id=repo,path=$REPO,security_model=none,readonly=on"
+		-device "virtio-9p-pci,fsdev=repo,mount_tag=auryn,addr=0x10")
+	if [[ $MOONCHILD_SRC ]]; then
+		make -C "$MOONCHILD_SRC" >/dev/null || die "moonchild didn't build"
+		args+=(-fsdev "local,id=mc,path=$MOONCHILD_SRC,security_model=none,readonly=on"
+		       -device "virtio-9p-pci,fsdev=mc,mount_tag=moonchild,addr=0x11")
+	fi
+	MONITOR=tcp:127.0.0.1:$MONPORT,server,nowait
+	# everything, then sysrq e and i at the lock screen, a boot each: they
+	# kill everything but init, so what's left after one isn't a system
+	# worth testing the other on. the serial login comes back by itself;
+	# after looks at what tty1 did
+	local sysrq name logs=()
+	for sysrq in e i; do
+		name=check; [[ $sysrq == i ]] && name=check-i
+		boot "$name" "${args[@]}"
+		logs+=("$LOG")
+		serial
+		[[ $sysrq == e ]] && checks
+		checks sysrq "$sysrq"
+		serial 120 120 # logind and d-bus come back slowly
+		checks after "$sysrq"
+		root poweroff
+		stop 180
+	done
+	local out
+	out=$(sed -n '/^== /,/^CHECKS-/p' "${logs[@]}" | clean)
+	printf '%s\n' "$out"
+	# all three: everything, after e, after i
+	[[ $(grep -c '^CHECKS-OK' <<< "$out") == 3 ]] || die "check didn't finish"
+	say "check: ok"
+}
+
+look() {
+	boot look
+	say "unlocked; close the window to stop"
+	wait "$QEMU" || true
+}
+
+deps
+case ${1:-all} in
+	install) fresh ;;
+	check)   check ;;
+	look)    look ;;
+	all)     fresh; check ;;
+	*)       sed -n '2,/^$/s/^# \{0,1\}//p' "$0"; exit 1 ;;
+esac
