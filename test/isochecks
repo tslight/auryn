@@ -39,8 +39,11 @@ type1() {
 # a network to join: hwsim's second radio, as iwd's access point. iwd
 # swaps the kernel's interfaces for its own, and can drop one doing it
 # ("NEW_INTERFACE failed"): a restart takes another run at it. the names
-# are iwd's, so ask it
-radios() { mapfile -t wl < <(iwctl device list | sed 's/\x1b\[[0-9;]*m//g' | awk '$1 ~ /^wlan/ {print $1}'); (( ${#wl[@]} == 2 )); }
+# are iwd's, so ask it. iwctl lists them in no order: sorted, the
+# station is the first radio, the one a wifi menu already running (as
+# in offline) is on, and the access point the other. unsorted, a coin
+# toss turned the menu's radio into the access point under it
+radios() { mapfile -t wl < <(iwctl device list | sed 's/\x1b\[[0-9;]*m//g' | awk '$1 ~ /^wlan/ {print $1}' | sort -V); (( ${#wl[@]} == 2 )); }
 ap() {
 	modprobe mac80211_hwsim radios=2 &&
 	{ within 15 radios || { systemctl restart iwd && within 30 radios; }; } &&

@@ -37,7 +37,7 @@ KERNEL_ARGS=${KERNEL_ARGS:-} # extra, e.g. console=ttyS0
 PKGCACHE=${PKGCACHE:-}       # a package cache to reuse across installs
 SERVICES=(getty@tty1 iwd systemd-networkd systemd-resolved systemd-timesyncd
           systemd-boot-update systemd-oomd fstrim.timer paccache.timer)
-USER_SERVICES=(pipewire.socket pipewire-pulse.socket wireplumber)
+USER_SERVICES=(pipewire pipewire-pulse wireplumber)
 MAYBE=(tlp power-profiles-daemon thermald) # if hardware() picked them
 
 DIR=$(cd "$(dirname "$0")" && pwd)
@@ -604,9 +604,10 @@ configure() {
 		if [[ -e $MNT/usr/lib/systemd/system/$s.service ]]; then SERVICES+=("$s"); fi
 	done
 	ch systemctl enable "${SERVICES[@]}"
-	# sound is per user, and nothing enables it: arch has no preset for
-	# it. the sockets start pipewire when something plays, and pipewire
-	# brings wireplumber, without which there's pipewire and no sound
+	# sound, per user. the packages enable only the sockets: pipewire
+	# when something first plays, and wireplumber after it, which is
+	# too late for whatever asked first. at login, then, as on a desk
+	# where sound already works
 	ch systemctl --global enable "${USER_SERVICES[@]}"
 }
 
