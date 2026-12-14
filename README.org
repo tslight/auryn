@@ -1,11 +1,11 @@
 #+TITLE: auryn
 
-[[file:assets/auryn.svg]]
+[[file:assets/auryn.png]]
 
 [[https://github.com/tslight/auryn/actions/workflows/test.yml][file:https://github.com/tslight/auryn/actions/workflows/test.yml/badge.svg]]
 
 #+begin_quote
-Two serpents, one light and one dark, each with its teeth in the other's
+Two serpents, one gold and one silver, each with its teeth in the other's
 tail. Nobody knows which one started it. That's how you know it's a
 religion.
 #+end_quote
