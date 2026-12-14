@@ -162,6 +162,7 @@ want "en_GB wasn't generated"         grep -qx en_GB.utf8 < <(locale -a)
 want "the console hasn't the keymap"  grep -qx KEYMAP=uk /etc/vconsole.conf
 # the VM's screen is no hidpi one, if it says at all: the normal font
 want "the console's font isn't the screen's" grep -qx FONT=ter-u14b /etc/vconsole.conf
+want "vconsole setup gives up on a busy tty" is "$(systemctl show -P Restart systemd-vconsole-setup)" on-failure
 initrd=$(mktemp -d)
 (cd "$initrd" && lsinitcpio -x /boot/EFI/Linux/arch-linux-lts.efi)
 want "the disk prompt hasn't the keymap" grep -qx KEYMAP=uk "$initrd/etc/vconsole.conf"
