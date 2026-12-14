@@ -1,8 +1,8 @@
 #+TITLE: auryn
 
-[[file:assets/auryn.png]]
+#+HTML: <p align="center"><img src="assets/auryn.gif" width="380" alt="AURYN: two snakes, gold and silver, each swallowing the other's tail, forever"></p>
 
-[[https://github.com/tslight/auryn/actions/workflows/test.yml][file:https://github.com/tslight/auryn/actions/workflows/test.yml/badge.svg]]
+#+HTML: <p align="center"><a href="https://github.com/tslight/auryn/actions/workflows/test.yml"><img src="https://github.com/tslight/auryn/actions/workflows/test.yml/badge.svg" alt="test"></a></p>
 
 #+begin_quote
 Two serpents, one gold and one silver, each with its teeth in the other's
@@ -26,7 +26,7 @@ It's for me. Then future me, who'll have forgotten all this. Then the VM,
 which runs it more than I do. Then you, by accident, on your way to
 something better. archinstall has a menu. Go with God. Or Eris. Or Bob.
 
-[[file:assets/falkor.gif]]
+#+HTML: <p align="center"><img src="assets/falkor.gif" width="420" alt="Falkor, the luckdragon, looking pleased with himself"></p>
 
 Falkor the luckdragon is the genie. He grants no wishes (AURYN does
 that); he turns up when it all looks hopeless, laughs that enormous
@@ -46,7 +46,7 @@ He doesn't know. We don't tell him.)
 3. Boot it under UEFI. A root shell, a large ascii snake, an itch.
 4. Type =install=.
 
-[[file:assets/iso.gif]]
+#+HTML: <p align="center"><img src="assets/iso.gif" width="900" alt="the auryn ISO: boot, the snake, install, a few questions, a lot of pacman"></p>
 
 =install= runs auryn. With arguments it's still coreutils' =install=,
 because I'm not a monster. ctrl+c, at any point, to lose your nerve with
@@ -104,7 +104,7 @@ auryn-main/auryn
 #+end_src
 
 Curl into tar into a stranger's script, as root. I'm the stranger. I
-wouldn't trust me either. [[file:auryn][Read it first]]: 693 lines, many
+wouldn't trust me either. [[file:auryn][Read it first]]: 705 lines, many
 of them comments in which I apologise.
 
 ** Knobs
@@ -113,7 +113,7 @@ In the environment. All optional.
 
 | variable         | default                     | what                                                     |
 |------------------+-----------------------------+----------------------------------------------------------|
-| =SWAP=           | =4G=                        | the swapfile                                             |
+| =SWAP=           | by RAM: 4G, 2G or 1G        | the swapfile                                             |
 | =KERNEL_ARGS=    |                             | extra kernel command line                                |
 | =PKGCACHE=       |                             | a package cache to read and fill, so the next box is free |
 | =MOONCHILD=      | github.com/tslight/moonchild | where moonchild's source lives                           |
@@ -121,7 +121,7 @@ In the environment. All optional.
 
 * What you get
 
-[[file:assets/tour.gif]]
+#+HTML: <p align="center"><img src="assets/tour.gif" width="900" alt="the installed system, being shown around"></p>
 
 A black screen, with ideas. Then: moonchild, foot, librewolf, emacs,
 nvim, tmux, yazi, and the rest of my dotfiles from first boot. Nothing
@@ -139,7 +139,7 @@ Stock Arch is whatever you typed after =pacstrap=. This is what I type.
 | initramfs           | busybox hooks                  | systemd hooks, =sd-encrypt=, root found by GPT partition type            | no ~root=~ on the command line, nothing to get wrong                       |
 | disk                | your problem                   | whole-disk TRIM, 1G ESP, LUKS2 (argon2id, 500ms) round ext4, =noatime=  | encrypted, fresh, and half a second to unlock, not two                     |
 | ssd                 | weekly fstrim if you ask       | TRIM through LUKS, no dm-crypt workqueues, fstrim timer, trimmed swap   | it's 2026. spinning disks have earned their rest                           |
-| swap                | none                           | zram the size of RAM (zstd), and a 4G swapfile behind it                 | 4GB MacBook Airs exist, and so do browsers                                 |
+| swap                | none                           | zram the size of RAM (zstd, 16G at most); a swapfile behind it, 4G with 8GB of RAM or less, 2G with 16GB, 1G with more | 4GB MacBook Airs exist, and so do browsers. 64GB laptops don't need the lifeboat |
 | memory              | the kernel's OOM killer, late  | systemd-oomd on the apps' slice, after 10s of pressure                   | it kills the browser tab, not the session                                  |
 | vm sysctls          | defaults                       | dirty 3%/10%, =vfs_cache_pressure= 50, zram-tuned swappiness, MGLRU 1s | writes go out sooner; the desktop stays responsive when RAM runs out       |
 | low RAM (<8GB)      | n/a                            | huge pages on request only, librewolf's low-RAM prefs                    | 4GB is not a lot of RAM in 2026. it wasn't in 2016                         |
@@ -149,7 +149,7 @@ Stock Arch is whatever you typed after =pacstrap=. This is what I type.
 | login               | a getty and a password         | tty1 logs you in once per boot and starts moonchild; then passwords      | the disk password already proved who you are. see below                    |
 | desktop             | none                           | moonchild, from its own signed repo                                      | it's the point                                                             |
 | keyboard            | as printed on the keys         | the Symbolics layout (see below), uk keymap everywhere                   | Lisp machines were right                                                   |
-| console             | the default font               | Terminus, bold                                                           | legible on a 13" at 2am                                                    |
+| console             | the default font, tiny on hidpi | Terminus, bold, sized by the panel's dpi: 14px at ~110dpi up to 32px, the disk prompt too | legible on a 13" at 2am, retina or not                                     |
 | locale and time     | your problem                   | en_GB, Europe/London (by default), regdom GB                             | it's my installer                                                          |
 | root                | locked if you like             | same password as you; =wheel= gets sudo                                  | emergency mode needs a way in                                              |
 | faillock            | 3 tries                        | 5 tries, then 10 minutes                                                 | the lock screen counts too; a fumble shouldn't cost a laptop               |

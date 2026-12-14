@@ -56,6 +56,7 @@ case ${2:-} in
 	want "root's shell isn't bash"         is "$(getent passwd root | cut -d: -f7)" /usr/bin/bash
 	want "not the installed system's bashrc" cmp /root/.bashrc "$src/home/.bashrc"
 	want "not the installed system's font" grep -qx FONT=ter-u14b /etc/vconsole.conf
+	want "consolefont wants a microscope"   is "$(consolefont)" ter-u14b
 	# auryn's defaults, here as on the installed system
 	want "the ISO's keys aren't uk"        grep -qx KEYMAP=uk /etc/vconsole.conf
 	want "the ISO isn't english, british"  grep -qx LANG=en_GB.UTF-8 /etc/locale.conf

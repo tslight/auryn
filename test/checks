@@ -160,9 +160,12 @@ want "gnus hasn't the email"          grep -qF '(nnimap-user "moon@fnord.example
 want "not english, the british way"   is "$(</etc/locale.conf)" LANG=en_GB.UTF-8
 want "en_GB wasn't generated"         grep -qx en_GB.utf8 < <(locale -a)
 want "the console hasn't the keymap"  grep -qx KEYMAP=uk /etc/vconsole.conf
+# the VM's screen is no hidpi one, if it says at all: the normal font
+want "the console's font isn't the screen's" grep -qx FONT=ter-u14b /etc/vconsole.conf
 initrd=$(mktemp -d)
 (cd "$initrd" && lsinitcpio -x /boot/EFI/Linux/arch-linux-lts.efi)
 want "the disk prompt hasn't the keymap" grep -qx KEYMAP=uk "$initrd/etc/vconsole.conf"
+want "the disk prompt hasn't the font"   grep -qx FONT=ter-u14b "$initrd/etc/vconsole.conf"
 rm -rf "$initrd"
 want "no librewolf policies"          test -f /etc/librewolf/policies/policies.json
 want "rootfs lost to a package"       grep -qx 'options = discard=pages' /etc/systemd/zram-generator.conf
@@ -220,6 +223,9 @@ want "systemd-boot isn't installed"   bootctl is-installed
 want "no fallback UKI"                test -f /boot/EFI/Linux/arch-linux-lts-fallback.efi
 want "root isn't mounted noatime"     sh -c 'findmnt -no OPTIONS / | grep -q noatime'
 want "the swapfile isn't on"          sh -c 'swapon --show=NAME --noheadings | grep -qx /swapfile'
+# installed with test/vm's 1.5G of RAM: the most swap auryn gives
+want "not 4G of swap, for 1.5GB of RAM"  is "$(stat -c %s /swapfile)" $(( 4 << 30 ))
+want "zram's size isn't capped"       grep -qx 'zram-size = min(ram, 16384)' /etc/systemd/zram-generator.conf
 want "swap is trimmed whole at boot"  grep -q '^/swapfile .*discard=pages' /etc/fstab
 # the luks header's flags, and what the kernel actually got from them
 want "luks doesn't allow discards"    sh -c 'dmsetup table root | grep -q allow_discards'

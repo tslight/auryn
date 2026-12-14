@@ -26,7 +26,12 @@ trap 'die "stopped. ctrl+c, as asked"' INT
 
 MOONCHILD=${MOONCHILD:-https://github.com/tslight/moonchild}
 MOONCHILD_REPO=${MOONCHILD_REPO:-$MOONCHILD/releases/download/repo}
-SWAP=${SWAP:-4G}
+# the swapfile, behind zram (the size of RAM, up to 16G): for when zram's
+# full. the less RAM, the more it's needed: 4G with 8GB or less, 2G with
+# 16GB, 1G with more, which a 64GB machine will never touch, and fine.
+# the lines fall between sizes, since firmware keeps some of each (a
+# 16GB machine says anything from 15.5 to 16.3 million kB)
+SWAP=${SWAP:-$(awk '/^MemTotal:/ {print ($2 < 12e6 ? "4G" : ($2 < 24e6 ? "2G" : "1G"))}' /proc/meminfo)}
 MINDISK=$(( 16 << 30 )) # bytes: the ESP, swap, everything installed, room
 KERNEL_ARGS=${KERNEL_ARGS:-} # extra, e.g. console=ttyS0
 PKGCACHE=${PKGCACHE:-}       # a package cache to reuse across installs
@@ -193,6 +198,11 @@ preflight() {
 	# a knob's typo costs nothing now, and a wiped disk later
 	[[ $SWAP =~ ^[1-9][0-9]*[MG]$ ]]        || die "SWAP=$SWAP: a size like 4G or 512M"
 	[[ ! $PKGCACHE || -d $PKGCACHE ]]       || die "PKGCACHE=$PKGCACHE isn't a directory"
+
+	# a console font for this screen: bigger on a hidpi one, so the
+	# questions aren't read with a microscope. cosmetic: never fatal
+	FONT=$("$DIR/iso/airootfs/usr/local/bin/consolefont") || FONT=ter-u14b
+	if [[ $(tty) == /dev/tty[0-9]* ]]; then setfont "$FONT" || :; fi
 
 	# a previous failed run may have left things mounted
 	umount -R "$MNT" 2>/dev/null || true
@@ -512,8 +522,10 @@ strap() {
 		say "settings for this $model"
 		overlay "$DIR/machines/$model" "$MNT"
 	fi
-	# the initramfs asks for the disk's passphrase with this keymap
+	# the initramfs asks for the disk's passphrase with this keymap, in
+	# this font
 	echo "KEYMAP=$KEYMAP" >> "$MNT/etc/vconsole.conf"
+	sed -i "s/^FONT=.*/FONT=$FONT/" "$MNT/etc/vconsole.conf"
 
 	# pacstrap's downloads land in, and come from, $PKGCACHE. not later
 	# ones: the new system's pacman downloads as alpm, and caches that

@@ -1,0 +1,27 @@
+#!/bin/bash
+# consolefont: the terminus font for this machine's screen, by its
+# pixel density: ter-u14b at a normal ~110dpi, up in step with the dpi
+# to ter-u32b, so a hidpi laptop's console isn't read with a microscope.
+# The dpi is the built-in panel's (eDP, LVDS or DSI), else the first
+# connected screen's: its native mode, over the width in its EDID. No
+# screen, or no width (VMs, projectors), and it's ter-u14b.
+#
+# Prints the font's name. The ISO sets it at login; auryn sets it when it
+# starts, and puts it in the new system's vconsole.conf, which is how the
+# disk's password prompt gets it too.
+set -uo pipefail
+
+size=14
+for e in /sys/class/drm/card*-{eDP,LVDS,DSI}-*/edid /sys/class/drm/card*-*/edid; do
+	d=${e%edid} # sysfs says every size is 0: no -s
+	[[ -r $e && $(< "${d}status") == connected ]] || continue
+	IFS=x read -r w _ < "${d}modes" || continue
+	cm=$(od -An -tu1 -j21 -N1 "$e" | tr -d ' ') # width, in cm
+	[[ $w =~ ^[1-9][0-9]*$ && $cm =~ ^[1-9][0-9]*$ ]] || continue
+	want=$(( 14 * w * 254 / (cm * 100 * 110) )) # 14px at 110dpi, in step
+	for s in 14 16 18 20 22 24 28 32; do
+		(( s <= want + 1 )) && size=$s
+	done
+	break
+done
+echo "ter-u${size}b"

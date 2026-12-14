@@ -46,7 +46,7 @@ cp "$DIR"/rootfs/etc/udev/hwdb.d/* "$R/etc/udev/hwdb.d/"
 cp -R "$DIR/iso/airootfs/." "$R/"
 
 mkdir "$R/root/auryn"
-cp -R "$DIR"/{auryn,packages,rootfs,machines,home,LICENSE} "$R/root/auryn/"
+cp -R "$DIR"/{auryn,packages,rootfs,machines,home,iso,LICENSE} "$R/root/auryn/"
 
 # only auryn's packages; UEFI alone, without memtest or the speech entry
 cp "$DIR/iso/packages" "$P/packages.x86_64"
@@ -69,7 +69,7 @@ rm -rf "$S"/sound.target.wants "$S"/cloud-init.target.wants "$S"/sockets.target.
 sed -i -e 's/^iso_name=.*/iso_name="auryn"/' -e 's/ARCH_/AURYN_/' \
 	-e 's|^iso_publisher=.*|iso_publisher="auryn <https://github.com/tslight/auryn>"|' \
 	-e 's|^iso_application=.*|iso_application="auryn: Arch, to a moonchild desktop"|' \
-	-e 's|^file_permissions=(|&\n  ["/root/auryn/auryn"]="0:0:755"\n  ["/usr/local/bin/wifi"]="0:0:755"|' \
+	-e 's|^file_permissions=(|&\n  ["/root/auryn/auryn"]="0:0:755"\n  ["/usr/local/bin/wifi"]="0:0:755"\n  ["/usr/local/bin/consolefont"]="0:0:755"\n  ["/root/auryn/iso/airootfs/usr/local/bin/consolefont"]="0:0:755"|' \
 	"$P/profiledef.sh"
 grep -q '"/usr/local/bin/wifi"' "$P/profiledef.sh" && grep -qx "bootmodes=('uefi.systemd-boot')" "$P/profiledef.sh" &&
 	! grep -q pxe "$R/etc/mkinitcpio.conf.d/archiso.conf" || { echo "build: releng's profile has changed" >&2; exit 1; }
