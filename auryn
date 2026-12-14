@@ -37,6 +37,7 @@ KERNEL_ARGS=${KERNEL_ARGS:-} # extra, e.g. console=ttyS0
 PKGCACHE=${PKGCACHE:-}       # a package cache to reuse across installs
 SERVICES=(getty@tty1 iwd systemd-networkd systemd-resolved systemd-timesyncd
           systemd-boot-update systemd-oomd fstrim.timer paccache.timer)
+USER_SERVICES=(pipewire.socket pipewire-pulse.socket wireplumber)
 MAYBE=(tlp power-profiles-daemon thermald) # if hardware() picked them
 
 DIR=$(cd "$(dirname "$0")" && pwd)
@@ -220,7 +221,12 @@ network() {
 	until online; do
 		rc=0; wifi || rc=$?
 		case $rc in
-		0) for _ in {1..5}; do online && return; sleep 1; done
+		# joined, but an address (dhcp) and dns come after, and can take
+		# a while: give them it, or it's the menu again over a network
+		# that's about to work
+		0) printf 'joined. waiting for an address'
+		   for _ in {1..30}; do online && { echo; return; }; printf .; sleep 1; done
+		   echo
 		   echo "joined, but no internet through it. a captive portal, or the Nothing" ;;
 		2) die "no network chosen: stopping" ;; # ctrl+d
 		*) echo "no wifi either: plug in a cable, like our ancestors"; sleep 5 ;;
@@ -598,6 +604,10 @@ configure() {
 		if [[ -e $MNT/usr/lib/systemd/system/$s.service ]]; then SERVICES+=("$s"); fi
 	done
 	ch systemctl enable "${SERVICES[@]}"
+	# sound is per user, and nothing enables it: arch has no preset for
+	# it. the sockets start pipewire when something plays, and pipewire
+	# brings wireplumber, without which there's pipewire and no sound
+	ch systemctl --global enable "${USER_SERVICES[@]}"
 }
 
 # systemd-boot finds both UKIs in EFI/Linux by itself. the menu stays

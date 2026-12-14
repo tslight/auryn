@@ -21,10 +21,12 @@ iwd openssh wireless-regdb
 # memory
 zram-generator
 
-# desktop (moonchild drags in the rest). ttf-dejavu and pipewire-jack
-# are named so pacman doesn't pick other providers of ttf-font and jack.
+# desktop (moonchild drags in the rest). ttf-dejavu, pipewire-jack and
+# wireplumber are named so pacman doesn't pick other providers of
+# ttf-font, jack and pipewire-session-manager (the old media-session).
+# pipewire-alsa sends what only speaks alsa through pipewire too.
 # the nerd font is where yazi's (and anything else's) icons come from.
-pipewire-pulse pipewire-jack ttf-dejavu ttf-dejavu-nerd
+pipewire-pulse pipewire-jack pipewire-alsa wireplumber ttf-dejavu ttf-dejavu-nerd
 librewolf mpv xdg-utils emacs-wayland ispell
 
 # terminal. vi is a symlink to nvim, in rootfs.

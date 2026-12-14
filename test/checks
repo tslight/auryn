@@ -179,6 +179,16 @@ never "something listens for mDNS/LLMNR" sh -c 'ss -Hlntu | grep -qE ":(5353|535
 never "all of linux-firmware is here" pacman -Q linux-firmware
 never "tlp without a battery"         pacman -Q tlp
 want "base-devel isn't installed"     pacman -Q base-devel
+want "media-session, not wireplumber" pacman -Q wireplumber pipewire-alsa
+for u in pipewire.socket pipewire-pulse.socket wireplumber.service; do
+	want "$u isn't enabled for users"  is "$(systemctl --global is-enabled $u)" enabled
+done
+# and it starts: something asking for pipewire starts it, and wireplumber
+# with it. pw-cli is that something
+uid=$(id -u "$user")
+runuser -u "$user" -- env XDG_RUNTIME_DIR=/run/user/$uid timeout 10 pw-cli info 0 >/dev/null 2>&1
+want "no pipewire for $user"          wait1 systemctl --user -M "$user@" is-active -q pipewire
+want "no wireplumber for $user"       wait1 systemctl --user -M "$user@" is-active -q wireplumber
 never "earlyoom is still here"        pacman -Q earlyoom
 want "polkit isn't running"           systemctl is-active polkit
 # moonchild from its own repo, signed, and pacman takes nothing else
