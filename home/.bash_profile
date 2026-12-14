@@ -3,7 +3,7 @@ export BLOCK_SIZE=human-readable
 export EDITOR=vi
 export HISTCONTROL=ignoreboth:erasedups
 export HISTFILESIZE=999999
-export HISTIGNORE="h:history:[bf]g:exit:^ll$:^lla$:^ls$"
+export HISTIGNORE="h:history:[bf]g:exit:ll:lla:ls"
 export HISTSIZE=999999
 export HISTTIMEFORMAT="%h %d %H:%M:%S "
 
@@ -28,5 +28,6 @@ umask 022
 # a hangup it can't refuse, and passes on to its jobs; kill if it's caught
 if [ "$XDG_VTNR" = 1 ]; then
 	moonchild() { command moonchild "$@" || { kill -HUP $$; kill -KILL $$; }; }
-	[ -z "$WAYLAND_DISPLAY" ] && moonchild
+	# not again in a terminal of its own, nor in tmux run on the console
+	[ -z "$WAYLAND_DISPLAY" ] && [ -z "$TMUX" ] && moonchild
 fi

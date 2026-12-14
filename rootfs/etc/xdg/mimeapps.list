@@ -7,3 +7,10 @@ x-scheme-handler/http=librewolf.desktop
 x-scheme-handler/https=librewolf.desktop
 x-scheme-handler/about=librewolf.desktop
 x-scheme-handler/unknown=librewolf.desktop
+# images too: nothing else installed opens them, and the browser does
+image/png=librewolf.desktop
+image/jpeg=librewolf.desktop
+image/gif=librewolf.desktop
+image/webp=librewolf.desktop
+image/avif=librewolf.desktop
+image/svg+xml=librewolf.desktop

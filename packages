@@ -36,9 +36,12 @@ base-devel
 
 # not installed: take the # off to have them
 #
-# secure boot. make and enroll keys and sign the kernel images once, with
-# the firmware in setup mode; sbctl's pacman hook re-signs on updates:
+# secure boot. make and enroll keys, sign the kernel images and
+# systemd-boot once, with the firmware in setup mode; sbctl's pacman hook
+# re-signs on updates, and bootctl installs the .signed systemd-boot:
 #   sbctl create-keys && sbctl enroll-keys -m && sbctl sign -s /boot/EFI/Linux/*.efi
+#   sbctl sign -s -o /usr/lib/systemd/boot/efi/systemd-bootx64.efi.signed /usr/lib/systemd/boot/efi/systemd-bootx64.efi
+#   bootctl install
 # sbctl
 #
 # firmware updates from lvfs, for machines other than lenovos (they get

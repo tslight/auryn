@@ -92,7 +92,8 @@ h mirrorlist
 grep -vE '^\s*(#|$)' /etc/pacman.d/mirrorlist | head
 
 h DRIFT: modified package config files, as diffs against the package original
-pacman -Qii | awk '/^MODIFIED/{print $2}' | while read -r f; do
+# pacman -Qii lists a package's backup files as "/etc/x [modified]"
+pacman -Qii | awk '$NF == "[modified]" {print $(NF - 1)}' | while read -r f; do
 	echo; echo "=== $f ($(pacman -Qoq "$f"))"
 	if [[ $f =~ $SECRET|/etc/(passwd|group)$ ]]; then echo "  [secret/user db, withheld]"; continue; fi
 	pkg=$(pacman -Qoq "$f"); ver=$(pacman -Q "$pkg" | cut -d' ' -f2)

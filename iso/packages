@@ -18,7 +18,8 @@ e2fsprogs
 
 # online: iwd for the wifi menu, the country's channels, and the firmware
 # wifi cards need: intel, atheros/qualcomm, realtek, mediatek/ralink,
-# broadcom. amd's graphics too, which won't light the screen without it.
+# broadcom, marvell (surfaces, no ethernet port). amd's graphics too,
+# which won't light the screen without it.
 # not nvidia's (100MB): nouveau is kept off, and the firmware's framebuffer
 # is enough for a console
 iwd
@@ -28,13 +29,15 @@ linux-firmware-atheros
 linux-firmware-realtek
 linux-firmware-mediatek
 linux-firmware-broadcom
+linux-firmware-marvell
 linux-firmware-amdgpu
 linux-firmware-radeon
 # the wifi in macbooks from 2012-2017 (bcm4360, bcm4331): wl, not
 # brcmfmac, and their airs have no ethernet port to fall back on. arch's
 # own ISO hasn't it. there's no prebuilt wl, only dkms, which compiles it
 # for the ISO's kernel as the ISO's built: the headers and gcc come too,
-# about 150MB, the price of a macbook air getting online
+# about 150MB, the price of a macbook air getting online. its blacklist
+# would take brcmfmac's cards offline: airootfs/etc/modprobe.d has ours
 broadcom-wl-dkms
 linux-headers
 

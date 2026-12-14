@@ -42,6 +42,7 @@ MOONCHILD_SRC=${MOONCHILD_SRC:-}
 HOST=fnord
 USERNAME=moon
 PASSWORD='hail eris 23'
+NAME='Moon Child' EMAIL=moon@fnord.example # git's and emacs'; test/checks knows them
 # a wifi profile, as iwctl leaves one on the ISO after connecting. not a
 # real network: checks auryn carries it over
 WIFI=aurynwifi WIFIPASS=fnordfnord
@@ -241,9 +242,10 @@ fresh() {
 	expect 'archiso' 60
 	if ours; then isochecks; fi
 	send "install -d -m 0700 /var/lib/iwd && printf '[Security]\\nPassphrase=$WIFIPASS\\n' > /var/lib/iwd/$WIFI.psk"
-	# answers: first disk, hostname, user, password twice, the disk name
-	# to confirm, and no to rebooting
-	send "mount --mkdir -t 9p -o trans=virtio auryn /root/auryn && mount --mkdir -t 9p -o trans=virtio,msize=1048576 pkg /root/pkg && printf '%s\n' 1 $HOST Europe/Berlin $USERNAME '$PASSWORD' '$PASSWORD' /dev/vda n | KERNEL_ARGS=console=ttyS0 PKGCACHE=/root/pkg /root/auryn/auryn; echo AURYN-\$?-DONE"
+	# answers: enter for the keyboard (uk), the timezone (london) and the
+	# disk (the first), then hostname, user, name, email, password twice,
+	# the disk's name to confirm, and no to rebooting
+	send "mount --mkdir -t 9p -o trans=virtio auryn /root/auryn && mount --mkdir -t 9p -o trans=virtio,msize=1048576 pkg /root/pkg && printf '%s\n' '' '' '' $HOST $USERNAME '$NAME' $EMAIL '$PASSWORD' '$PASSWORD' vda n | KERNEL_ARGS=console=ttyS0 PKGCACHE=/root/pkg /root/auryn/auryn; echo AURYN-\$?-DONE"
 	expect 'AURYN-[0-9]+-DONE' 5400
 	local rc
 	rc=$(tail -c +"$((MARK + 1))" "$LOG" | grep -aoE 'AURYN-[0-9]+-DONE' | tail -1 | tr -dc 0-9)

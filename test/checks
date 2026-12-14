@@ -89,6 +89,12 @@ undertest() {
 	cmp -s /run/moonchild-src/moonchild /usr/bin/moonchild && return
 	install -m 0755 /run/moonchild-src/moonchild /usr/bin/moonchild
 	echo "moonchild: MOONCHILD_SRC's"
+	# the one running is the old one: end it, and log in to the new
+	if pgrep -u "$user" -x moonchild >/dev/null; then
+		pkill -KILL -u "$user" -x moonchild
+		after "swapping in MOONCHILD_SRC's" 30
+		in1 "with MOONCHILD_SRC's"
+	fi
 }
 
 # sysrq e and i, at the lock screen: each a boot of its own
@@ -116,7 +122,7 @@ echo "== checks"
 want "system isn't running cleanly"   is "$(systemctl is-system-running)" running
 want "hostname isn't $host"           is "$(</etc/hostname)" "$host"
 want "moonchild isn't running"        pgrep -x moonchild
-want "moonchild hasn't the keymap"    grep -qxz XKB_DEFAULT_LAYOUT=de "/proc/$(pgrep -xo moonchild)/environ"
+want "moonchild hasn't the keymap"    grep -qxz XKB_DEFAULT_LAYOUT=gb "/proc/$(pgrep -xo moonchild)/environ"
 parent() { ps -o comm= -p "$(awk '{print $4}' "/proc/$1/stat")"; }
 # tty1 logged the user in by itself and .bash_profile started moonchild
 mc=$(pgrep -u "$user" -xo moonchild)
@@ -142,16 +148,21 @@ want "faillock still denies after 3"  grep -qx 'deny = 5' /etc/security/faillock
 # config
 want "the ISO's wifi didn't come over"  grep -qx Passphrase=fnordfnord /var/lib/iwd/aurynwifi.psk
 want "iwd's profiles aren't private"  is "$(stat -c %a /var/lib/iwd /var/lib/iwd/aurynwifi.psk | paste -sd' ')" "700 600"
-# test/vm answers Europe/Berlin: germany's keymap, english (there's no
-# en_DE, so en_US) and the german wifi rules, nothing of the UK
-want "no wifi regulatory domain"      grep -qx 'WIRELESS_REGDOM="DE"' /etc/conf.d/wireless-regdom
-want "not berlin's time"              is "$(readlink /etc/localtime)" /usr/share/zoneinfo/Europe/Berlin
-want "not english, the american way"  is "$(</etc/locale.conf)" LANG=en_US.UTF-8
-want "en_US wasn't generated"         grep -qx en_US.utf8 < <(locale -a)
-want "the console hasn't the keymap"  grep -qx KEYMAP=de /etc/vconsole.conf
+# test/vm takes the defaults: a uk keyboard, english the british way,
+# london's time and the uk's wifi rules
+want "no wifi regulatory domain"      grep -qx 'WIRELESS_REGDOM="GB"' /etc/conf.d/wireless-regdom
+want "not london's time"              is "$(readlink /etc/localtime)" /usr/share/zoneinfo/Europe/London
+# who test/vm said it was, not who wrote the dotfiles
+want "git hasn't the name and email"  is "$(runuser -u "$user" -- git config --get user.name) $(runuser -u "$user" -- git config --get user.email)" "Moon Child moon@fnord.example"
+want "emacs hasn't the name"          grep -qF '(setq user-full-name "Moon Child"' "$home/.emacs.d/init.el"
+want "emacs hasn't the email"         grep -qF 'user-mail-address "moon@fnord.example")' "$home/.emacs.d/init.el"
+want "gnus hasn't the email"          grep -qF '(nnimap-user "moon@fnord.example")' "$home/.emacs.d/init.el"
+want "not english, the british way"   is "$(</etc/locale.conf)" LANG=en_GB.UTF-8
+want "en_GB wasn't generated"         grep -qx en_GB.utf8 < <(locale -a)
+want "the console hasn't the keymap"  grep -qx KEYMAP=uk /etc/vconsole.conf
 initrd=$(mktemp -d)
 (cd "$initrd" && lsinitcpio -x /boot/EFI/Linux/arch-linux-lts.efi)
-want "the disk prompt hasn't the keymap" grep -qx KEYMAP=de "$initrd/etc/vconsole.conf"
+want "the disk prompt hasn't the keymap" grep -qx KEYMAP=uk "$initrd/etc/vconsole.conf"
 rm -rf "$initrd"
 want "no librewolf policies"          test -f /etc/librewolf/policies/policies.json
 want "rootfs lost to a package"       grep -qx 'options = discard=pages' /etc/systemd/zram-generator.conf
@@ -271,6 +282,8 @@ for t in tty2 tty3 tty6 ttyS0; do
 	never "$t logs in by itself"      sh -c "systemctl cat getty@$t serial-getty@$t 2>/dev/null | grep -q autologin"
 done
 # the marker: root's, in root's /run. $user can't take it away
+want "auryn's log didn't come over"   test -s /var/log/auryn.log
+never "auryn's log has the password"  grep -qF "$pass" /var/log/auryn.log
 want "/run isn't root's alone"        is "$(stat -c %U:%a /run)" root:755
 want "the marker isn't root's"        is "$(stat -c %U /run/autologin)" root
 runuser -u "$user" -- rm -f /run/autologin 2>/dev/null

@@ -4,6 +4,7 @@
 #
 #   - root's shell is bash, with the installed system's dotfiles, console
 #     font and keyboard (caps lock is escape), not zsh
+#   - auryn's defaults: uk keys, en_GB, Europe/London
 #   - install, typed at that shell, gets online (a cable by itself, wifi
 #     from a menu) and runs auryn, which installs from the Arch repos as
 #     ever. with arguments it's still coreutils' install
@@ -33,6 +34,13 @@ sed -i 's#:/usr/bin/zsh$#:/usr/bin/bash#' "$R/etc/passwd"
 rm "$R/root/.zlogin"
 cp "$DIR"/home/{.bashrc,.alias,.inputrc} "$R/root/"
 cp "$DIR/rootfs/etc/vconsole.conf" "$R/etc/"
+# auryn's defaults from the start: uk keys, english the british way,
+# london's time. the locale's made as glibc's installed, by our hook
+# (airootfs is laid down before the packages, so it's there to run)
+echo KEYMAP=uk >> "$R/etc/vconsole.conf"
+echo LANG=en_GB.UTF-8 > "$R/etc/locale.conf"
+echo 'en_GB.UTF-8 UTF-8' > "$R/etc/locale.gen"
+ln -sf /usr/share/zoneinfo/Europe/London "$R/etc/localtime"
 mkdir -p "$R/etc/udev/hwdb.d"
 cp "$DIR"/rootfs/etc/udev/hwdb.d/* "$R/etc/udev/hwdb.d/"
 cp -R "$DIR/iso/airootfs/." "$R/"

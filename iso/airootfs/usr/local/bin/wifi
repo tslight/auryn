@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # wifi: join a wireless network from a menu, through iwd. what iwd joins
 # it remembers, and auryn carries what it remembers to the new system.
-# 0 once joined, 1 if there's no wifi to join with.
+# 0 once joined, 1 if there's no wifi to join with (or nothing's heard
+# for a while), 2 if you gave up (ctrl+d).
 
 set -euo pipefail
 
@@ -11,6 +12,9 @@ prop() { # prop <object> <interface> <property>: its value, unquoted
 	local v
 	v=$(busctl get-property "$IWD" "$1" "$IWD.$2" "$3") || return
 	v=${v#* } v=${v#\"} v=${v%\"}
+	# busctl escapes C's way: \" \\ \' and \342\200\231 for a ’, as in
+	# every iphone's hotspot. printf's format undoes exactly those
+	printf -v v "${v//%/%%}"
 	printf '%s\n' "$v"
 }
 
@@ -53,14 +57,14 @@ while :; do
 	done
 
 	# nothing heard: keep listening, quietly, for a hotspot or a switch
-	# turned on, rather than wait on a keypress for a menu of nothing
-	# a while, then back to whoever ran this, who may have a cable now;
+	# turned on, rather than wait on a keypress for a menu of nothing.
+	# after a while, back to whoever ran this, who may have a cable now.
 	# enter scans at once, ctrl+d gives up
 	if (( ! ${#items[@]} )); then
 		[[ $quiet ]] || echo "nothing yet but the Nothing. still listening (enter scans, ctrl+d gives up)"
 		quiet=1
 		(( ++empty < 10 )) || exit 1
-		read -rt 3 _ || (( $? > 128 )) || exit 1
+		read -rt 3 _ || (( $? > 128 )) || exit 2
 		continue
 	fi
 	quiet='' empty=0
@@ -69,34 +73,34 @@ while :; do
 	# only) just asks again, forever. a name not heard is a hidden network
 	echo
 	for i in "${!items[@]}"; do printf '%2d) %s\n' $((i + 1)) "${items[i]}"; done
-	read -erp "network, by number or name (enter scans again): " r || exit 1 # ctrl+d
+	read -erp "network, by number or name (enter scans again): " r || exit 2 # ctrl+d
 	[[ $r ]] || continue
 	name='' type='' path=''
-	if [[ $r =~ ^[0-9]+$ ]] && (( r >= 1 && r <= ${#items[@]} )); then
-		i=$((r - 1)) name=${names[i]} type=${types[i]} path=${paths[i]}
+	if [[ $r =~ ^[0-9]+$ ]] && (( 10#$r >= 1 && 10#$r <= ${#items[@]} )); then
+		i=$((10#$r - 1)) name=${names[i]} type=${types[i]} path=${paths[i]}
 	else
 		for i in "${!names[@]}"; do # SSIDs have case, people mostly don't
 			if [[ ${names[i],,} == "${r,,}" ]]; then name=${names[i]} type=${types[i]} path=${paths[i]}; break; fi
 		done
 	fi
 	if [[ ! $name ]]; then
-		read -rp "$r isn't one we heard. a hidden network? [y/N] " yn || exit 1
+		read -rp "$r isn't one we heard. a hidden network? [y/N] " yn || exit 2
 		[[ ${yn,,} == y* ]] || continue
 		name=$r type=hidden
 	fi
 
 	args=() connect=connect
 	# a locked network iwd hasn't joined before needs its passphrase; a
-	# hidden one may be open, so none there is none
+	# hidden one may be open, so none there is none. shown as it's typed,
+	# as OpenBSD's installer does: wifi passphrases are line noise, and
+	# it's a wifi password, not the disk's
 	if [[ $type == psk ]] && ! prop "$path" Network KnownNetwork >/dev/null 2>&1; then
-		IFS= read -rsp "passphrase for $name: " pass || exit 1
-		echo
+		IFS= read -rep "passphrase for $name: " pass || exit 2
 		args=(--passphrase "$pass")
 	elif [[ $type == hidden ]]; then
-		IFS= read -rsp "passphrase for $name (enter for none): " pass || exit 1
-		echo
+		IFS= read -rep "passphrase for $name (enter for none): " pass || exit 2
 		[[ $pass ]] && args=(--passphrase "$pass")
-		connect=connect-hidden
+		connect='connect-hidden'
 	fi
 	if iwctl "${args[@]}" station "$dev" "$connect" "$name"; then
 		echo "joined $name. good luck found you"

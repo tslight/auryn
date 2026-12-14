@@ -18,11 +18,19 @@ on:
 permissions:
   contents: read
 
+# one run per branch at a time: two on main would race to publish. a
+# newer push waits its turn, and replaces any older one still waiting
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: false
+
 jobs:
   lint:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
       - name: shellcheck
         run: shellcheck -S warning auryn survey test/vm test/checks test/isochecks iso/build iso/airootfs/usr/local/bin/wifi
       - name: bash -n
@@ -34,6 +42,8 @@ jobs:
     timeout-minutes: 120
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false # the tree is shared with the test VMs
 
       - name: kvm
         run: test -c /dev/kvm || { echo "no /dev/kvm on this runner"; exit 1; }
@@ -67,6 +77,8 @@ jobs:
       attestations: write
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false # the tree is shared with the test VMs
 
       - name: kvm
         run: test -c /dev/kvm || { echo "no /dev/kvm on this runner"; exit 1; }
@@ -96,6 +108,9 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
+          # a re-run of an older commit doesn't put its ISO back up
+          [ "$(gh api "repos/$GITHUB_REPOSITORY/commits/main" --jq .sha)" = "$GITHUB_SHA" ] ||
+            { echo "main has moved on since $GITHUB_SHA: not publishing"; exit 0; }
           cd "$RUNNER_TEMP/cache"
           sha256sum auryn-x86_64.iso > auryn-x86_64.iso.sha256
           gh release view iso -R "$GITHUB_REPOSITORY" >/dev/null 2>&1 ||

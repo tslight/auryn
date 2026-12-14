@@ -16,7 +16,13 @@
 # <file> on machines with less than 8GB of RAM, and dropped on others.
 
 set -Eeuo pipefail
-trap 'die "line $LINENO: $BASH_COMMAND"' ERR
+umask 022 # what rootfs/ and home/ are copied with, whatever the tarball said
+# the line that failed: the caller's, when it was inside ch, which is
+# where most of the interesting failures are
+trap 'failed $LINENO "$BASH_COMMAND"' ERR
+# ctrl+c: stop, and say so. pacman catches it and exits like any failure,
+# which retry would otherwise take for the network and try again
+trap 'die "stopped. ctrl+c, as asked"' INT
 
 MOONCHILD=${MOONCHILD:-https://github.com/tslight/moonchild}
 MOONCHILD_REPO=${MOONCHILD_REPO:-$MOONCHILD/releases/download/repo}
@@ -24,8 +30,6 @@ SWAP=${SWAP:-4G}
 MINDISK=$(( 16 << 30 )) # bytes: the ESP, swap, everything installed, room
 KERNEL_ARGS=${KERNEL_ARGS:-} # extra, e.g. console=ttyS0
 PKGCACHE=${PKGCACHE:-}       # a package cache to reuse across installs
-KEYMAP=${KEYMAP:-}           # the console's, e.g. us; else the country's
-LOCALE=${LOCALE:-}           # e.g. de_DE.UTF-8; else english, the country's way
 SERVICES=(getty@tty1 iwd systemd-networkd systemd-resolved systemd-timesyncd
           systemd-boot-update systemd-oomd fstrim.timer paccache.timer)
 MAYBE=(tlp power-profiles-daemon thermald) # if hardware() picked them
@@ -38,22 +42,44 @@ say() { printf '\033[1;35m:: %s\033[0m\n' "$*"; }
 aside() { printf '\033[2m   %s\033[0m\n' "$*"; } # under a say: commentary nobody asked for
 # the project's genie: a luckdragon, who has opinions, and the good luck
 falkor() { printf '\033[1;97m   Falkor:\033[0;37m %s\033[0m\n' "$*"; }
-die() { printf '\033[1;31mauryn: %s\033[0m\n' "$*" >&2; exit 1; }
-ch()  { arch-chroot "$MNT" "$@"; }
+die() {
+	printf '\033[1;31mauryn: %s\033[0m\n' "$*" >&2
+	if [[ ${LOGGING:-} ]]; then echo "the whole story, every line of it: $LOG" >&2; fi
+	exit 1
+}
+failed() { # failed <line> <command>, from the ERR trap
+	if [[ ${FUNCNAME[1]:-} == ch ]]; then
+		die "line ${BASH_LINENO[1]}: in the new system: ${CH:0:120}"
+	fi
+	die "line $1: $2"
+}
+ch() { CH=$*; arch-chroot "$MNT" "$@"; } # CH: what, for failed()
 
 # nvme0n1 -> nvme0n1p1, sda -> sda1
 part() { [[ $1 =~ [0-9]$ ]] && echo "${1}p$2" || echo "$1$2"; }
 
-# Europe/London -> GB
-country() { awk -v z="$1" '$3 == z {print $1; exit}' /usr/share/zoneinfo/zone.tab; }
+ZI=/usr/share/zoneinfo
+# any timezone tzdata knows, old names and any case too (utc, US/Eastern),
+# spelled tzdata's way; nothing if it's not one
+zone() {
+	awk -v z="${1,,}" '$1 == "Z" && tolower($2) == z {print $2; exit}
+	                   $1 == "L" && tolower($3) == z {print $3; exit}' "$ZI/tzdata.zi"
+}
+# Europe/London -> GB, an old name through what it links to; UTC -> nothing
+country() {
+	local z=$1
+	z=$(awk -v z="$z" '$1 == "L" && $3 == z {print $2; exit}' "$ZI/tzdata.zi") || :
+	awk -v a="$1" -v b="$z" '!/^#/ && ($3 == a || (b != "" && $3 == b)) {print $1; exit}' "$ZI/zone.tab"
+}
 
-ask() { # ask <var> <prompt> <regex>
+ask() { # ask <var> <prompt> <regex> [default] [the rule, for a refusal]
 	local r
 	# no answer (ctrl+d, or answers piped in running out) is no: stop
 	while :; do
-		read -erp "$2: " r || die "no answer: stopping. silence is golden, disks are not"
+		read -erp "$2${4:+ [$4]}: " r || die "no answer: stopping. silence is golden, disks are not"
+		r=${r:-${4:-}}
 		[[ $r =~ $3 ]] && break
-		echo "try again. it's not you, it's the regex"
+		echo "try again${5:+: $5}. it's not you, it's the regex"
 	done
 	printf -v "$1" %s "$r"
 }
@@ -75,19 +101,25 @@ secret() { # secret <var> <prompt>
 # wifi drops and stalled mirrors abort a whole pacman transaction, but
 # what was downloaded is kept, so trying again is cheap
 retry() {
-	local try
+	local try rc
 	for try in 1 2 3; do
-		"$@" && return
+		rc=0; "$@" || rc=$?
+		(( rc )) || return 0
+		(( rc != 130 )) || die "stopped. ctrl+c, as asked" # pacman's, caught
 		(( try < 3 )) || die "${FUNCNAME[1]} failed $try times. the Swamps of Sadness got it. we tried, Artax"
-		say "${FUNCNAME[1]} failed, waiting for the network to try again"
+		say "${FUNCNAME[1]} failed (it says why, above). trying again, once the network's there"
 		falkor "never give up, and good luck will find you"
 		for _ in {1..30}; do online && break; sleep 2; done
 	done
 }
 
+# the mirror we download from, or arch itself: one being down isn't offline
 online() {
-	curl -sfI --max-time 10 --retry 3 --retry-all-errors \
-		https://geo.mirror.pkgbuild.com/ >/dev/null
+	local u
+	for u in https://geo.mirror.pkgbuild.com/ https://archlinux.org/; do
+		curl -sfI --max-time 10 "$u" >/dev/null && return
+	done
+	return 1
 }
 
 # the same test as ~/etc's tangling, (memory-info) < 8000000 KB
@@ -95,12 +127,26 @@ lowram() { (( $(awk '/^MemTotal:/ {print $2}' /proc/meminfo) < 8000000 )); }
 
 overlay() { # overlay <dir> <dest>: copy, then settle <file>.lowram files
 	local f
-	cp -a --no-preserve=ownership "$1/." "$2/"
+	# not the modes: a tarball's 0775 would land on / and /etc. new files
+	# get 0644 or 0755 (umask); anything else is set where it matters
+	cp -a --no-preserve=ownership,mode "$1/." "$2/"
 	while IFS= read -r -d '' f; do
 		f=${f#"$1"}
 		if lowram; then cat "$2$f" >> "$2${f%.lowram}"; fi
 		rm "$2$f"
 	done < <(find "$1" -name '*.lowram' -print0)
+}
+
+# ident <file> <awk>: the file, rewritten by the awk, which is given n
+# (the name), m (the email) and put(v): v in place of the line's first
+# "string". from the environment, not -v, which would mangle backslashes
+ident() {
+	N=$NAME M=$EMAIL awk 'BEGIN {n = ENVIRON["N"]; m = ENVIRON["M"]}
+		function put(v,  a, b) {
+			a = index($0, "\""); b = index(substr($0, a + 1), "\"")
+			if (a && b) $0 = substr($0, 1, a) v substr($0, a + b)
+		}'"$2"' 1' "$1" > "$1.new"
+	mv "$1.new" "$1"
 }
 
 # a parting word: the end of an install deserves a sermon, and gets one line
@@ -143,26 +189,45 @@ preflight() {
 	# EFI (2006-2009 macs) would never find it
 	[[ $(</sys/firmware/efi/fw_platform_size) == 64 ]] || die "32-bit EFI. this machine is older than the Nothing, and auryn won't boot on it"
 	command -v pacstrap >/dev/null          || die "run from the Arch ISO. this is not the Arch ISO. ceci n'est pas une pipe"
-	online || die "not online, and auryn can't download the internet without the internet. it's tried. wifi: wifi, or iwctl station wlan0 connect <network>"
 	[[ -f $DIR/packages && -d $DIR/rootfs && -d $DIR/home ]] || die "packages, rootfs or home missing. someone's been tidying"
 	# a knob's typo costs nothing now, and a wiped disk later
-	if [[ $LOCALE ]]; then
-		grep -q "^${LOCALE//./\\.} " /usr/share/i18n/SUPPORTED || die "LOCALE=$LOCALE isn't a locale glibc has: see /usr/share/i18n/SUPPORTED"
-	fi
-
-	# the ISO sets up its keyring and ranks mirrors at boot: let it finish.
-	# starting a unit that's already been and gone is a no-op.
-	systemctl start pacman-init.service
-	systemctl start reflector.service || true # offline is fine
-
-	# reflector picks recently synced mirrors, not near ones: put arch's
-	# geo-routed mirror first. pacstrap copies this to the new system.
-	grep -q '^Server = https://geo\.mirror' /etc/pacman.d/mirrorlist ||
-		sed -i '1i Server = https://geo.mirror.pkgbuild.com/$repo/os/$arch' /etc/pacman.d/mirrorlist
+	[[ $SWAP =~ ^[1-9][0-9]*[MG]$ ]]        || die "SWAP=$SWAP: a size like 4G or 512M"
+	[[ ! $PKGCACHE || -d $PKGCACHE ]]       || die "PKGCACHE=$PKGCACHE isn't a directory"
 
 	# a previous failed run may have left things mounted
 	umount -R "$MNT" 2>/dev/null || true
 	cryptsetup close root 2>/dev/null || true
+}
+
+# online: already, or a cable given a moment, or the auryn ISO's wifi menu
+network() {
+	local rc
+	online && return
+	printf 'looking for the network. it was here before the Nothing'
+	for _ in {1..10}; do online && { echo; return; }; printf .; sleep 1; done
+	echo
+	command -v wifi >/dev/null || die "not online, and auryn can't download the internet without the internet. wifi: iwctl station wlan0 connect <network>, then auryn again"
+	until online; do
+		rc=0; wifi || rc=$?
+		case $rc in
+		0) for _ in {1..5}; do online && return; sleep 1; done
+		   echo "joined, but no internet through it. a captive portal, or the Nothing" ;;
+		2) die "no network chosen: stopping" ;; # ctrl+d
+		*) echo "no wifi either: plug in a cable, like our ancestors"; sleep 5 ;;
+		esac
+	done
+}
+
+# the ISO sets up its keyring at boot, once the clock's right: wait for
+# it, but not forever. then arch's geo-routed mirror first (pacstrap
+# copies the list to the new system), and the newest keyring
+prepare() {
+	say "getting ready"
+	timeout 120 systemctl start pacman-init.service ||
+		die "the ISO's keyring isn't set up: it waits for the clock, and ntp's blocked here? timedatectl set-time, then auryn again"
+	grep -q '^Server = https://geo\.mirror' /etc/pacman.d/mirrorlist ||
+		sed -i '1i Server = https://geo.mirror.pkgbuild.com/$repo/os/$arch' /etc/pacman.d/mirrorlist
+	retry pacman -Sy --needed --noconfirm archlinux-keyring
 }
 
 # the disks it's safe to offer, one per line with size, bus and model;
@@ -189,55 +254,94 @@ disks() {
 	done < <(lsblk -dbpno NAME,TYPE,RO,SIZE)
 }
 
+# before the network: the wifi passphrase is typed with this keyboard.
+# enter for the defaults: a uk keyboard, english the british way, london
+place() {
+	local row
+	say "keyboard (it sets the language too)"
+	# a console keymap that systemd's table (what localectl uses) knows,
+	# so moonchild gets the same keys: uk -> gb. its xkb layout picks the
+	# language: english, that country's way where glibc has it (en_GB,
+	# en_IE...), else en_US
+	while ask KEYMAP "keymap, e.g. us, de, fr" '^[a-zA-Z0-9_-]+$' uk "a console keymap's name"
+	      row=$(awk -v k="$KEYMAP" '$1 == k {print; exit}' /usr/share/systemd/kbd-model-map)
+	      [[ ! $row || ! $(find /usr/share/kbd/keymaps -name "$KEYMAP.map.gz") ]]; do
+		echo "no keymap called $KEYMAP. ls /usr/share/kbd/keymaps/i386/*, in another tty, has them all"
+	done
+	read -r _ XKB_LAYOUT XKB_MODEL XKB_VARIANT _ <<< "$row"
+	LOCALE=$(awk -v l="en_${XKB_LAYOUT^^}" '$1 ~ "^" l "(\\.UTF-8)?$" && $2 == "UTF-8" {print $1; exit}' \
+		/usr/share/i18n/SUPPORTED)
+	LOCALE=${LOCALE:-en_US.UTF-8}
+	echo "  keys $KEYMAP, desktop $XKB_LAYOUT, language $LOCALE"
+	# typed with it from now on: the passphrases, and the disk's at boot
+	# (on a serial line it's moot)
+	if [[ $(tty) == /dev/tty[0-9]* ]]; then loadkeys "$KEYMAP"; fi
+
+	say "timezone"
+	# the clock, and from its country the wifi rules. tab completes
+	cd "$ZI"
+	while ask ZONE "timezone (tab completes)" . Europe/London; [[ ! $(zone "$ZONE") ]]; do
+		echo "tzdata has no $ZONE. Fantasia has no boundaries, but tzdata does"
+	done
+	cd "$DIR"
+	ZONE=$(zone "$ZONE") CC=$(country "$ZONE")
+}
+
+# no at the end sets AGAIN, to ask it all again
 questions() {
-	local disks d
-	falkor "climb on, and hold on to the fur. five questions, and then we fly"
+	local disks d i
+	falkor "climb on, and hold on to the fur. a few questions, and then we fly"
 	say "disk (everything on it will be destroyed)"
 	mapfile -t disks < <(disks)
 	(( ${#disks[@]} )) || die "no disk to install to. not even a small one. not even a floppy"
-	# by number, or by name (sda, /dev/sda): select alone takes only numbers
-	PS3="disk, by number or name: "
-	select d in "${disks[@]}"; do
-		[[ $d ]] || d=$(printf '%s\n' "${disks[@]}" | awk -v r="$REPLY" '$1 == r || $1 == "/dev/" r')
-		[[ $d ]] && break
+	for i in "${!disks[@]}"; do printf '%2d) %s\n' $((i + 1)) "${disks[i]}"; done
+	# by number, or by name (sda, /dev/sda); enter for the first
+	while ask d "disk, by number or name" . 1; DISK=''
+	      if [[ $d =~ ^[0-9]+$ ]] && (( 10#$d >= 1 && 10#$d <= ${#disks[@]} )); then
+		      DISK=${disks[10#$d - 1]%% *}
+	      else
+		      for i in "${disks[@]}"; do [[ ${i%% *} == "$d" || ${i%% *} == "/dev/$d" ]] && DISK=${i%% *}; done
+	      fi
+	      [[ ! $DISK ]]; do
+		echo "$d isn't one of those. the others weren't offered for a reason"
 	done
-	[[ ${d:-} ]] || die "no disk chosen: stopping. wise, honestly"
-	DISK=${d%% *}
 
 	say "this machine"
-	ask HOST "hostname" '^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?$'
-	# where it is: the clock, and from its country the wifi rules, the
-	# keymap and how dates and numbers look. tab completes, from zoneinfo.
-	cd /usr/share/zoneinfo
-	until ask ZONE "timezone, e.g. Europe/London (tab completes)" .; [[ $(country "$ZONE") ]]; do
-		echo "not a timezone with a country. Fantasia has no boundaries, and tzdata won't have it"
-	done
-	cd "$DIR"
-	CC=$(country "$ZONE")
-	# systemd's table, the one localectl uses: GB -> uk. none, or none
-	# that the console has (korea, romania, ...): us
-	if [[ ! $KEYMAP ]]; then
-		KEYMAP=$(awk -v l="${CC,,}" '$2 == l {print $1; exit}' /usr/share/systemd/kbd-model-map)
-		[[ $KEYMAP && $(find /usr/share/kbd/keymaps -name "$KEYMAP.map.gz") ]] || KEYMAP=us
-	fi
-	echo "  $CC: keymap $KEYMAP"
-	# the passphrase is typed into the initramfs with this keymap, so it
-	# has to be typed with the same one now (on a serial line it's moot)
-	if [[ $(tty) == /dev/tty[0-9]* ]]; then loadkeys "$KEYMAP"; fi
+	# a name out of Fantasia or Illuminatus!, short enough to type
+	local names=(atreyu bastian falkor artax morla gmork fantasia ygramul uyulala
+	             engywook urgl rockbiter xayide cairon nighthob spookcity perilin
+	             goab coreander grograman amarganth acharai moonchild
+	             hagbard discordia kallisti fnord eris leviathan atlantis
+	             simonmoon markoff dillinger muldoon goodman mavis sirius chao)
+	ask HOST "hostname" '^[a-zA-Z0-9]([a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?$' \
+		"${names[RANDOM % ${#names[@]}]}" "letters, digits and -, not at either end, up to 63"
+	HOST=${HOST,,}
 
 	say "user"
 	# not a user or group the system has already (root, wheel, ...):
 	# useradd makes a group of the same name, after the disk's wiped
-	while ask USERNAME "username" '^[a-z_][a-z0-9_-]{0,31}$'
+	while ask USERNAME "username" '^[a-z_][a-z0-9_-]{0,31}$' oxff \
+	          "lower case letters, digits, _ and -, starting with a letter or _"
 	      getent passwd "$USERNAME" >/dev/null || getent group "$USERNAME" >/dev/null; do
 		echo "$USERNAME is taken. the system got there first. it always does"
 	done
+	# who commits and mails, for git and emacs. no quotes or backslashes:
+	# they'd need escaping in both
+	ask NAME "your name, for git and mail" '^[^"\\]+$' '~Not Toby' "anything but \" and \\"
+	ask EMAIL "email" '^[^"\\@[:space:]]+@[^"\\@[:space:]]+\.[^"\\@[:space:]]+$' 0x2b@0xff.art "an address, like eris@discordia.example"
 	secret PASSWORD "password (for the disk, the user and root)"
 
-	# what's on it now, so a wrong choice looks wrong
+	# the lot, and what's on the disk now, so a wrong choice looks wrong
+	say "so"
+	printf '  %-9s %s\n' keyboard "$KEYMAP (desktop $XKB_LAYOUT, language $LOCALE)" \
+		timezone "$ZONE${CC:+ ($CC)}" hostname "$HOST" user "$USERNAME, and root, one password" \
+		git/mail "$NAME <$EMAIL>" \
+		disk "$(lsblk -dno NAME,SIZE,MODEL -p "$DISK" | tr -s ' '), wiped"
 	echo
 	lsblk -o NAME,SIZE,TYPE,FSTYPE,LABEL,PARTLABEL,MODEL "$DISK"
-	ask CONFIRM "type $DISK to wipe it and install" "^${DISK}\$"
+	ask d "type ${DISK#/dev/} to wipe it and install, or no to start again" \
+		"^(${DISK#/dev/}|$DISK|[Nn][Oo]?)\$" '' "${DISK#/dev/} or no"
+	if [[ ${d,,} =~ ^no?$ ]]; then AGAIN=1; return; fi # not n*: nvme0n1
 	aside "the sphinxes' eyes stayed shut: you may pass. the point of no return is just ahead. ctrl+c is the last exit"
 }
 
@@ -310,12 +414,16 @@ hardware() {
 	local -A fw=([0x8086]=intel [0x1002]="amdgpu radeon" [0x10de]=nvidia
 	             [0x10ec]=realtek [0x14e4]=broadcom [0x168c]=atheros
 	             [0x17cb]=atheros [0x14c3]=mediatek [0x1814]=mediatek
-	             [0x1013]=cirrus [0x104c]=ti
+	             [0x11ab]=marvell [0x1013]=cirrus [0x104c]=ti
 	             [0x1af4]="" # virtio, a VM's: no firmware
 	             # usb, where wifi dongles and bluetooth live: realtek,
-	             # mediatek, ralink (now mediatek), intel, atheros, broadcom
+	             # mediatek, ralink (now mediatek), intel, atheros,
+	             # broadcom, marvell
 	             [0bda]=realtek [0e8d]=mediatek [148f]=mediatek [8087]=intel
-	             [0cf3]=atheros [0a5c]=broadcom)
+	             [0cf3]=atheros [0a5c]=broadcom [1286]=marvell)
+	# for a network card nobody recognises: all of it. marvell's (surface
+	# wifi) is only optional in linux-firmware, so it's named
+	local all="linux-firmware linux-firmware-marvell"
 	if grep -q GenuineIntel /proc/cpuinfo; then echo intel-ucode; fi
 	if grep -q AuthenticAMD /proc/cpuinfo; then echo amd-ucode linux-firmware-amd; fi
 	# a laptop. amd (the x13) is best left to the kernel's amd-pstate, with
@@ -343,11 +451,25 @@ hardware() {
 		[[ -e $d ]] || continue # no usb: the glob stays as is
 		for f in ${fw[$(<"$d")]:-}; do echo "linux-firmware-$f"; done
 	done
-	# a usb network dongle says the brand (tp-link, netgear, asus), not
-	# whose chip is in it: a brand we don't know gets all of it, as below
+	# a network device's driver says whose firmware it wants, whatever
+	# the badge on the box says (a tp-link dongle is realtek inside). the
+	# ISO has every wifi vendor's, so the driver's there to ask
 	for d in /sys/class/net/*/device; do
-		[[ $(readlink -f "$d/subsystem") == */usb && -e $d/../idVendor ]] || continue
-		[[ -v fw[$(<"$d/../idVendor")] ]] || echo linux-firmware
+		[[ -e $d ]] || continue
+		drv=$(basename "$(readlink "$d/driver" || :)")
+		case $drv in
+		iwl*)                       echo linux-firmware-intel ;;
+		rtw*|rtl*|r8*)              echo linux-firmware-realtek ;;
+		mt7*)                       echo linux-firmware-mediatek ;;
+		ath*|carl9170)              echo linux-firmware-atheros ;;
+		brcm*|b43*)                 echo linux-firmware-broadcom ;;
+		mwifiex*|mwl8k)             echo linux-firmware-marvell ;;
+		wl|cdc_*|asix|ax88179*|rndis*) ;; # none: wl has its own inside; usb ethernet and phones want none
+		*) # unbound, or a driver we don't know: by vendor, as below; a usb
+		   # brand we don't know gets all of it
+		   if [[ $(readlink -f "$d/subsystem") == */usb && -e $d/../idVendor ]] &&
+		      [[ ! -v fw[$(<"$d/../idVendor")] ]]; then echo $all; fi ;;
+		esac
 	done
 	for d in /sys/bus/pci/devices/*; do
 		v=$(<"$d/vendor") c=$(<"$d/class")
@@ -356,14 +478,17 @@ hardware() {
 		# (class 02) of a vendor we don't know: all of it, as no wifi on
 		# first boot is worse than a few hundred MB
 		for f in ${fw[$v]:-}; do echo "linux-firmware-$f"; done
-		if [[ $c == 0x02* && ! -v fw[$v] ]]; then echo linux-firmware; fi
+		if [[ $c == 0x02* && ! -v fw[$v] ]]; then echo $all; fi
 		# hardware video decode: libva picks whichever intel driver fits
 		if [[ $v == 0x8086 && $c == 0x03* ]]; then
 			echo libva-intel-driver intel-media-driver
 		fi
 		# sound open firmware: sof-audio-pci-intel-*, snd_sof_amd_*
 		if [[ $drv == *sof* ]]; then echo sof-firmware; fi
-		# broadcom wifi that brcmfmac doesn't drive (e.g. BCM4360) needs wl
+		# broadcom wifi that brcmfmac doesn't drive needs wl: BCM4360 and
+		# BCM4331 (macbooks to 2014), BCM4313 and friends. on the auryn ISO
+		# that's what wl's driving; on arch's, bcma or b43 has it, or nothing.
+		# never for a card brcmfmac drives: wl's package blacklists it
 		if [[ $v == 0x14e4 && $c == 0x0280* && $drv != brcmfmac ]]; then
 			echo broadcom-wl-dkms linux-lts-headers
 		fi
@@ -375,8 +500,6 @@ strap() {
 	mapfile -t pkgs < <(list "$DIR/packages"; hardware | tr ' ' '\n' | sort -u)
 	# no firmware we recognise: have it all rather than none
 	[[ " ${pkgs[*]} " == *" linux-firmware-"* ]] || pkgs+=(linux-firmware)
-
-	pacman -Sy --needed --noconfirm archlinux-keyring
 
 	# before pacstrap, so the kernel's initramfs hook builds the UKIs from
 	# our preset, hooks and cmdline first time
@@ -401,7 +524,7 @@ strap() {
 	fi
 
 	say "installing ${#pkgs[@]} packages"
-	aside "the long bit: the Swamps of Sadness, with progress bars. put the kettle on, and don't let the sadness get to you"
+	aside "the long bit: the Swamps of Sadness. put the kettle on, and don't let the sadness get to you"
 	retry pacstrap -K "$MNT" "${pkgs[@]}"
 	if [[ $PKGCACHE ]]; then umount "$MNT/var/cache/pacman/pkg"; fi
 
@@ -413,36 +536,27 @@ strap() {
 }
 
 configure() {
-	local lang layout model variant s
+	local s
 	say "configuring"
 	aside "where the computer gets its opinions, which are mine. sorry in advance"
 	echo "$HOST" > "$MNT/etc/hostname"
 	ln -sf "/usr/share/zoneinfo/$ZONE" "$MNT/etc/localtime"
-	# english, with the country's dates and numbers where glibc has them
-	# (en_GB, en_IE, en_IN...), else en_US. some are utf-8 by name, some
-	# without saying: "en_GB.UTF-8 UTF-8", "en_IN UTF-8"
-	lang=${LOCALE:-$(awk -v c="$CC" '$1 ~ "^en_" c "(\\.UTF-8)?$" && $2 == "UTF-8" {print $1; exit}' \
-		"$MNT/usr/share/i18n/SUPPORTED")}
-	lang=${lang:-en_US.UTF-8}
-	echo "LANG=$lang" > "$MNT/etc/locale.conf"
-	sed -i "s/^#\(${lang//./\\.} \)/\1/" "$MNT/etc/locale.gen"
-	grep -q "^${lang//./\\.} " "$MNT/etc/locale.gen" || die "$lang isn't in locale.gen: it's changed upstream, or LOCALE is wrong"
+	echo "LANG=$LOCALE" > "$MNT/etc/locale.conf"
+	sed -i "s/^#\(${LOCALE//./\\.} \)/\1/" "$MNT/etc/locale.gen"
+	grep -q "^${LOCALE//./\\.} " "$MNT/etc/locale.gen" || die "$LOCALE isn't in locale.gen: it's changed upstream"
 	ch locale-gen
 
-	# wifi's legal channels and power for the country. without it the
-	# kernel sticks to the strictest rules, worldwide.
-	sed -i "s/^#\(WIRELESS_REGDOM=\"$CC\"\)/\1/" "$MNT/etc/conf.d/wireless-regdom"
+	# wifi's legal channels and power for the country. without it (or a
+	# timezone with no country, UTC) the kernel sticks to the strictest
+	# rules, worldwide.
+	if [[ $CC ]]; then sed -i "s/^#\(WIRELESS_REGDOM=\"$CC\"\)/\1/" "$MNT/etc/conf.d/wireless-regdom"; fi
 
 	# moonchild types with the console's keymap too, so the password is
-	# typed the same at the disk prompt and the lock screen. systemd's
-	# own table, as localectl uses: uk -> gb.
-	read -r _ layout model variant _ < <(awk -v k="$KEYMAP" '$1 == k {print; exit}' \
-		"$MNT/usr/share/systemd/kbd-model-map") || true
-	if [[ ${layout:-} ]]; then
-		echo "XKB_DEFAULT_LAYOUT=$layout" >> "$MNT/etc/environment"
-		echo "XKB_DEFAULT_MODEL=$model" >> "$MNT/etc/environment"
-		if [[ $variant != - ]]; then echo "XKB_DEFAULT_VARIANT=$variant" >> "$MNT/etc/environment"; fi
-	fi
+	# typed the same at the disk prompt and the lock screen (place())
+	echo "XKB_DEFAULT_LAYOUT=$XKB_LAYOUT" >> "$MNT/etc/environment"
+	echo "XKB_DEFAULT_MODEL=$XKB_MODEL" >> "$MNT/etc/environment"
+	if [[ $XKB_VARIANT != - ]]; then echo "XKB_DEFAULT_VARIANT=$XKB_VARIANT" >> "$MNT/etc/environment"; fi
+
 	ch hwclock --systohc
 	sed -i 's/^#Color/Color/' "$MNT/etc/pacman.conf"
 
@@ -488,7 +602,7 @@ moonchild() {
 	# and the repo is up. anything unsigned or signed by anyone else and
 	# pacman refuses it, and the install stops.
 	if [[ -f $MNT/usr/share/pacman/keyrings/moonchild.gpg ]] &&
-	   curl -sfL -r 0-0 -o /dev/null "$MOONCHILD_REPO/moonchild.db"; then
+	   curl -sfL --retry 5 --retry-all-errors -r 0-0 -o /dev/null "$MOONCHILD_REPO/moonchild.db"; then
 		say "moonchild, from its signed repo"
 		aside "the desktop, named at last: Moon Child. a black screen, with ideas"
 		printf '\n[moonchild]\nSigLevel = Required\nServer = %s\n' "$MOONCHILD_REPO" >> "$MNT/etc/pacman.conf"
@@ -515,12 +629,21 @@ home() {
 	say "dotfiles for $USERNAME"
 	aside "your reality tunnel, unpacked. mind the corners"
 	overlay "$DIR/home" "$MNT/home/$USERNAME"
+	# whoever answered, not whoever wrote the dotfiles: git's [user], and
+	# emacs' whoami and imap login. each must change, or the dotfiles have
+	# moved on and this needs to follow them
+	local g=$MNT/home/$USERNAME/.config/git/config e=$MNT/home/$USERNAME/.emacs.d/init.el
+	ident "$g" '/^\[/ {u = ($0 == "[user]")} u && /^[ \t]*name *=/ {$0 = "name = \"" n "\""} u && /^[ \t]*email *=/ {$0 = "email = " m}'
+	ident "$e" '/^\(setq user-full-name "/ {put(n)} /^ *user-mail-address "/ || /\(nnimap-user "/ {put(m)}'
+	grep -qxF "name = \"$NAME\"" "$g" && grep -qxF "email = $EMAIL" "$g" &&
+		grep -qF "user-full-name \"$NAME\"" "$e" && grep -qF "user-mail-address \"$EMAIL\"" "$e" ||
+		die "git's or emacs' config hasn't the name and email where auryn looks: home/ has changed"
 	ch chown -R "$USERNAME:$USERNAME" "/home/$USERNAME"
 	# cp -a gave it home/'s mode (0755); useradd made it 0700
 	chmod 0700 "$MNT/home/$USERNAME"
 }
 
-wifi() {
+networks() {
 	# the networks iwd learned on the ISO (iwctl ... connect), passwords
 	# and all, so the new system joins the same wifi by itself
 	local f
@@ -533,6 +656,8 @@ wifi() {
 
 finish() {
 	ln -sf ../run/systemd/resolve/stub-resolv.conf "$MNT/etc/resolv.conf"
+	# the story so far, for the new system's own reading. no secrets in it
+	install -m 0600 "$LOG" "$MNT/var/log/auryn.log"
 	sync
 	umount -R "$MNT"
 	cryptsetup close root
@@ -540,19 +665,29 @@ finish() {
 	aside "but that is another story, and shall be told another time"
 	falkor "having a luckdragon along is the only way to go on a quest"
 	fortune
+	# keys pressed while it ran (enter, to see if it's alive) aren't answers
+	if [[ -t 0 ]]; then while read -rst 0.1 -n 1 _; do :; done; fi
 	read -rp "reboot now? [Y/n] " r || r=n # no answer: no
 	[[ ${r,,} == n* ]] || systemctl reboot
 }
 
 preflight
-questions
-exec > >(tee "$LOG") 2>&1 # after the questions, so no secrets in the log
+# no, at the end of the questions: all of them again. a flag, not
+# until questions: set -e doesn't work inside a loop's condition
+AGAIN=1
+while (( AGAIN )); do AGAIN=0; place; network; questions; done
+# after the questions, so no secrets in the log; tee ignores ctrl+c, so
+# the last words make it to the screen and the log
+exec > >(trap '' INT; exec tee -a "$LOG") 2>&1
+LOGGING=1
+echo "== auryn, $(date -u '+%F %T') UTC: $HOST, $DISK"
 timedatectl set-ntp true
+prepare
 disk
 strap
 configure
 boot
 moonchild
 home
-wifi
+networks
 finish

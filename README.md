@@ -6,7 +6,7 @@
 <img src="assets/auryn.svg" width="260" alt="AURYN: two serpents, each with its teeth in the other's tail. If you can read this, the snakes have finished eating each other. fnord">
 <br>
 
-<img src="https://readme-typing-svg.demolab.com?font=JetBrains+Mono&size=15&pause=1400&color=D16DFF&center=true&vCenter=true&width=640&lines=boot.+type+install.+answer+five+questions.;never+give+up.+good+luck+will+find+you.;an+Arch+ISO+goes+in.+a+desktop+comes+out.;five+questions.+one+password.+no+regrets*;548+lines+of+bash+and+a+head+full+of+fnords;written+by+someone+who+should+be+doing+something+else;now+with+more+snake.+and+a+luckdragon;the+front+fell+off;*some+regrets" alt="five questions, one password, no regrets (some regrets)">
+<img src="https://readme-typing-svg.demolab.com?font=JetBrains+Mono&size=15&pause=1400&color=D16DFF&center=true&vCenter=true&width=640&lines=boot.+type+install.+answer+eight+questions,+mostly+with+enter.;never+give+up.+good+luck+will+find+you.;an+Arch+ISO+goes+in.+a+desktop+comes+out.;enter,+enter,+enter.+one+password.+no+regrets*;693+lines+of+bash+and+a+head+full+of+fnords;written+by+someone+who+should+be+doing+something+else;now+with+more+snake.+and+a+luckdragon;the+front+fell+off;*some+regrets" alt="enter, enter, enter, one password, no regrets (some regrets)">
 
 [![test](https://github.com/tslight/auryn/actions/workflows/test.yml/badge.svg)](https://github.com/tslight/auryn/actions/workflows/test.yml)
 ![bash](https://img.shields.io/badge/bash-and_only_bash-3a1f86?labelColor=140a2e&logo=gnubash&logoColor=fff1a8)
@@ -121,24 +121,46 @@ behind it.
 <br><sub>the real thing, in a VM, sped up, because nobody needs to watch pacman think</sub>
 </div>
 
-`install` finds the network: a cable, by itself; no cable, a menu of the
-wifi networks it can hear, strongest first. Pick one, type its
-passphrase, and it's remembered, by the ISO and then by the installed
-system, so that's the last time you type that password. (`wifi` is the
-menu on its own, for the indecisive.) Then it runs auryn, which pulls
-the latest of everything from the Arch repos, so nothing on the stick
-goes stale but the stick. With arguments, `install` is still coreutils'
-`install`, because I'm not a monster. ctrl+c, at any point, to lose your
-nerve with dignity.
+`install` runs auryn, which asks your keyboard and your timezone first,
+so that anything typed after is typed on the right keys. Then it finds
+the network: a cable, by itself; no cable, a menu of the wifi networks
+it can hear, strongest first. Pick one by number or by name (or type
+the name of a hidden one), type its passphrase (shown as you type it,
+as OpenBSD does: wifi passphrases are line noise, and it's not the
+disk's), and it's remembered, by
+the ISO and then by the installed system, so that's the last time you
+type that password. (`wifi` is the menu on its own, for the indecisive.)
+auryn pulls the latest of everything from the Arch repos, so nothing on
+the stick goes stale but the stick. With arguments, `install` is still
+coreutils' `install`, because I'm not a monster. ctrl+c, at any point,
+to lose your nerve with dignity.
 
-auryn asks five questions: a disk, a hostname, where you are, a
-username and a password. Five. The Law of Fives holds, as it always does
-once you go looking for it, which is the whole trick of the Law of
-Fives. (It used to ask four, and I had to count the wifi password to get
-to five. Eris noticed. Eris always notices.) Then it gets on with it.
-Pull the stick, reboot, type the password once (for the disk), and
-you're in. You're in what, exactly, is covered below, under [What you
-get](#what-you-get), and above, under "a black screen".
+The questions, OpenBSD style, with the answer in brackets for those of
+us who'd rather press enter than think:
+
+```
+keymap, e.g. us, de, fr [uk]:
+timezone (tab completes) [Europe/London]:
+disk, by number or name [1]:
+hostname [falkor]:
+username [oxff]:
+your name, for git and mail [~Not Toby]:
+email [0x2b@0xff.art]:
+password (for the disk, the user and root):
+```
+
+Eight, which is five and three, and three is what you get when you
+stop counting the ones you only pressed enter at, which is the whole
+trick of the Law of Fives. The defaults are mine, because it's my
+installer; yours are an answer away. The hostname is a different
+character or place from Fantasia or *Illuminatus!* each time, none
+longer than nine letters, because you'll be typing it into ssh for
+years. Your name and email go into git and Emacs, so the commits and
+the mail are yours and not mine. Then a summary of every answer, and
+the disk's name typed out to wipe it (or `no`, to start again). Then it gets on with it. Pull the stick, reboot,
+type the password once (for the disk), and you're in. You're in what,
+exactly, is covered below, under [What you get](#what-you-get), and
+above, under "a black screen".
 
 > **Side note: no auryn ISO?** Arch's own ISO works just as well, because
 > auryn is written for it first and the auryn ISO is just Arch's with a
@@ -154,30 +176,35 @@ get](#what-you-get), and above, under "a black screen".
 >
 > Yes, that's curl into tar into running a stranger's shell script as
 > root. I am the stranger. I wouldn't trust me either. [Read it
-> first](auryn): it's 548 lines, and a good many of them are comments in
+> first](auryn): it's 693 lines, and a good many of them are comments in
 > which I explain myself, which is the same thing as apologising, only
 > longer. If the two ISOs ever disagree, Arch's is right and mine is the
 > bug. It usually is.
 
 ### Where you are
 
-A timezone, like `Europe/Berlin`. Tab completes it, so you don't have to
-know how Kolkata is spelled; I didn't. From the timezone's country auryn
-takes everything else:
+Two questions, apart, because a British keyboard goes on holiday and
+comes back with a tan and the same keys.
 
-| | from | Europe/London | Europe/Berlin | Asia/Kolkata |
-|---|---|---|---|---|
-| the clock | the timezone | Europe/London | Europe/Berlin | Asia/Kolkata |
-| keymap | systemd's `kbd-model-map` (what `localectl` uses), else us | uk | de | us |
-| language | English, the country's way where glibc has it, else en_US | en_GB | en_US | en_IN |
-| wifi | the country's channels and power | GB | DE | IN |
+The keyboard sets the keys everywhere (the console, the disk prompt,
+moonchild, via systemd's `kbd-model-map`, what `localectl` uses: uk →
+gb) and the language: English, that country's way where glibc has it,
+else en_US. It's English everywhere because I can barely manage the
+one. It's loaded the moment you answer, so the wifi passphrase and the
+password you type next are the ones the disk prompt expects later. I
+learnt this the way you'd think.
 
-It's English everywhere because location isn't language, and I can
-barely manage the one. A German keymap with a British passport, or a
-British keymap on an American MacBook, is what `KEYMAP` and `LOCALE`
-are for (below). The keymap is loaded before the password question, so
-the password you type now is the password the disk prompt expects
-later. I learnt this the way you'd think.
+The timezone sets the clock, and its country the wifi's channels and
+power. Tab completes it, so you don't have to know how Kolkata is
+spelled; I didn't. Old names and any case are fine (`utc`,
+`US/Eastern`).
+
+| | uk, Europe/London (enter, enter) | us, America/New_York | de, Europe/Berlin |
+|---|---|---|---|
+| keys | uk, desktop gb | us | de |
+| language | en_GB | en_US | en_US |
+| the clock | Europe/London | America/New_York | Europe/Berlin |
+| wifi rules | GB | US | DE |
 
 <div align="center"><img src="assets/autologin.png" alt="fnord login: moon (automatic login)"></div>
 
@@ -193,7 +220,8 @@ It's Arch's own install medium, built from Arch's own recipe, archiso's
 `releng`, on the day, with as little changed as I could manage, which, if
 you've read this far, you'll know is a first. Root's shell is bash, with
 the installed system's dotfiles, console font and keyboard (caps lock is
-escape), so the installer already feels like home. Home, in this case, is
+escape), and auryn's defaults (uk keys, en_GB, London's clock), so the
+installer already feels like home. Home, in this case, is
 a black screen and a large ascii AURYN. Plus `install`, `wifi`, and a
 login message with opinions. That's it. There's no fork of anything to
 fall behind: every build starts from whatever Arch's recipe is that day.
@@ -226,8 +254,8 @@ could safely take, and says why it skipped the rest:
 :: disk (everything on it will be destroyed)
   not /dev/sda: the Arch ISO is on it
   not /dev/mmcblk0: 2G is too small
-1) /dev/nvme0n1  476.9G nvme   SAMSUNG MZVL2512HCJQ-00BL7
-disk, by number or name: 
+ 1) /dev/nvme0n1  476.9G nvme   SAMSUNG MZVL2512HCJQ-00BL7
+disk, by number or name [1]:
 ```
 
 Never offered:
@@ -238,9 +266,11 @@ Never offered:
   volume
 - anything read-only, or smaller than 16G
 
-Pick one and it shows you what's on it now (partitions, filesystems,
-labels: that NTFS partition called "Windows" is a hint), then makes you
-type the disk's full path before it touches anything. None of which
+Pick one, and at the end it shows you every answer and what's on the
+disk now (partitions, filesystems, labels: that NTFS partition called
+"Windows" is a hint), then makes you type the disk's name before it
+touches anything. Before it wipes, it TRIMs the whole disk, so the SSD
+starts as fresh as the day it was made, more or less. None of which
 defends against typing the name of the wrong disk with total confidence.
 Nothing does. Only the madman is absolutely sure. I have been that
 madman. Ask my old backups. You can't. That's the point.
@@ -254,8 +284,6 @@ Set them in the environment before running it. All optional.
 | `SWAP`           | `4G`                         | the swapfile's size                                                                          |
 | `KERNEL_ARGS`    |                              | extra kernel command line, e.g. `console=ttyS0`                                              |
 | `PKGCACHE`       |                              | a package cache to read and fill, e.g. on a usb stick, so the next machine downloads nothing |
-| `KEYMAP`         | the country's                | the console keymap, e.g. `us`; moonchild follows it                                          |
-| `LOCALE`         | English, the country's way   | e.g. `de_DE.UTF-8`                                                                           |
 | `MOONCHILD`      | github.com/tslight/moonchild | where moonchild's source lives                                                               |
 | `MOONCHILD_REPO` | its releases                 | where its signed pacman repo lives                                                           |
 
@@ -365,7 +393,8 @@ auryn installs only what the hardware in front of it needs:
 - intel va-api for video decoding, sof-firmware for modern laptop audio,
   broadcom-wl for the wifi Apple loved
 - bluez when there's bluetooth, but off: `systemctl enable --now
-  bluetooth` when you want it. A radio that listens for strangers can
+  bluetooth` when you want it (and `rfkill unblock bluetooth` on the
+  MacBooks, whose tlp switches the radio off while it's idle). A radio that listens for strangers can
   wait to be asked
 - on laptops: tlp and thermald on intel (no thermald on ThinkPads whose
   firmware manages thermals itself, where thermald just quits);
@@ -392,9 +421,8 @@ can, though several religions have tried.
   eshell), foot, nvim, tmux, yazi, gtk, and librewolf's prefs
 - librewolf locked down by policy, and the default browser for xdg-open
   and emacs alike
-- the clock, keymap, language and wifi rules of [where you
-  are](#where-you-are), or of your reality tunnel, if you set `KEYMAP`
-  and `LOCALE`
+- the keys, language, clock and wifi rules of [where you
+  are](#where-you-are), or of your reality tunnel
 - one keymap everywhere: moonchild takes the console's (uk → gb), and so
   does the disk prompt, so the password types the same at boot and at
   the lock screen
@@ -672,19 +700,20 @@ Yes. No. Fnord.
 ## Caveats
 
 - The disk is wiped. All of it. That's the point. Kallisti.
-- A `KEYMAP` you set that systemd's `kbd-model-map` doesn't know leaves
-  moonchild on its default (us), and the password then types differently
-  at the disk prompt and the lock screen. uk, us, de, fr, jp106, dvorak
-  and friends are fine, and one auryn picks itself always is.
-- Korea and Romania get a us keymap: systemd knows their layouts, but
-  the console has no keymap of that name. `KEYMAP=` fixes it. Sorry. I'd
-  fix it properly, but that would mean writing keymaps, and I can barely
-  write bash.
+- auryn only offers keymaps systemd's `kbd-model-map` knows, so
+  moonchild gets the same keys. A handful (Czech, Slovak, Lithuanian,
+  Hebrew, Tajik) still type a little differently on the console and the
+  desktop, so a password with digits or their letters in it won't open
+  the lock screen that opened the disk. Use a password of plain letters
+  there, or a us keymap. I'd fix it properly, but that would mean
+  writing keymaps, and I can barely write bash.
 - UEFI only, 64-bit only, SSDs only: roughly 2012 onwards. Low-end is
   welcome; antique isn't. If your machine boots BIOS, has 32-bit EFI (the
   2006-2009 Macs) or spins its disk, it's older than some of the people
-  reading this, and it has earned its rest. auryn says so and stops,
-  rather than install something that won't boot.
+  reading this, and it has earned its rest. BIOS and 32-bit EFI, auryn
+  says so and stops, rather than install something that won't boot. A
+  spinning disk it doesn't check for: it just assumes an SSD in its
+  tuning, and you get to find out what that means.
 - It's tuned for the four laptops I own, a sample size that would get a
   statistician sectioned. It will work on yours the way a horoscope
   works on yours.

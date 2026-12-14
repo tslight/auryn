@@ -1,5 +1,6 @@
 # power-profiles-daemon doesn't follow the charger: power-saver on battery,
 # balanced on the mains. only where it's installed (amd laptops), and only
-# on the AC adapter itself, so usb-c port entries can't flip it.
-SUBSYSTEM=="power_supply", ATTR{type}=="Mains", ATTR{online}=="0", TEST=="/usr/bin/powerprofilesctl", RUN+="/usr/bin/powerprofilesctl set power-saver"
-SUBSYSTEM=="power_supply", ATTR{type}=="Mains", ATTR{online}=="1", TEST=="/usr/bin/powerprofilesctl", RUN+="/usr/bin/powerprofilesctl set balanced"
+# on the AC adapter itself, so usb-c port entries can't flip it. over
+# d-bus, not powerprofilesctl: that's python, wanting a gi nobody installs
+SUBSYSTEM=="power_supply", ATTR{type}=="Mains", ATTR{online}=="0", TEST=="/usr/lib/systemd/system/power-profiles-daemon.service", RUN+="/usr/bin/busctl set-property org.freedesktop.UPower.PowerProfiles /org/freedesktop/UPower/PowerProfiles org.freedesktop.UPower.PowerProfiles ActiveProfile s power-saver"
+SUBSYSTEM=="power_supply", ATTR{type}=="Mains", ATTR{online}=="1", TEST=="/usr/lib/systemd/system/power-profiles-daemon.service", RUN+="/usr/bin/busctl set-property org.freedesktop.UPower.PowerProfiles /org/freedesktop/UPower/PowerProfiles org.freedesktop.UPower.PowerProfiles ActiveProfile s balanced"

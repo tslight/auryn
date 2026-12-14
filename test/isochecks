@@ -56,8 +56,17 @@ case ${2:-} in
 	want "root's shell isn't bash"         is "$(getent passwd root | cut -d: -f7)" /usr/bin/bash
 	want "not the installed system's bashrc" cmp /root/.bashrc "$src/home/.bashrc"
 	want "not the installed system's font" grep -qx FONT=ter-u14b /etc/vconsole.conf
+	# auryn's defaults, here as on the installed system
+	want "the ISO's keys aren't uk"        grep -qx KEYMAP=uk /etc/vconsole.conf
+	want "the ISO isn't english, british"  grep -qx LANG=en_GB.UTF-8 /etc/locale.conf
+	want "en_GB wasn't generated"          grep -qx en_GB.utf8 < <(locale -a)
+	want "the ISO isn't on london's time"  is "$(readlink /etc/localtime)" /usr/share/zoneinfo/Europe/London
 	# built by dkms when the ISO was: macbook wifi, or no wifi at all
 	want "no wl, for broadcom wifi"        modinfo -n wl
+	# wl's package blacklists brcmfmac, the driver of most broadcom wifi
+	# since 2015: ours keeps it, and keeps the rest out of wl's way
+	never "brcmfmac is blacklisted"        eval 'modprobe -c | grep -qx "blacklist brcmfmac"'
+	want "bcma isn't blacklisted, for wl"  eval 'modprobe -c | grep -qx "blacklist bcma"'
 	want "caps lock isn't escape"          cmp /etc/udev/hwdb.d/90-sc-kbd.hwdb "$src/rootfs/etc/udev/hwdb.d/90-sc-kbd.hwdb"
 	# links compared as links: rootfs's vi points at nvim, which only the
 	# installed system has
@@ -76,6 +85,10 @@ case ${2:-} in
 	want "tty1 hasn't the ascii auryn"     on1 'AURYN by Ariel, CC BY-SA 3.0'
 	never "auryn started by itself"        pgrep -f 'auryn/auryn'
 	type1 $'install\n'
+	want "install didn't ask the keyboard" within 60 on1 'keymap, e.g. us, de, fr [uk]'
+	type1 $'\n'
+	want "install didn't ask the timezone" within 10 on1 'timezone (tab completes) [Europe/London]'
+	type1 $'\n'
 	want "install didn't start auryn"      within 300 on1 'disk (everything on it will be destroyed)'
 	pkill -t tty1 -f 'auryn/auryn'
 	want "auryn didn't stop"               within 10 eval '! pgrep -f auryn/auryn'
@@ -83,7 +96,8 @@ case ${2:-} in
 	# the menu: a wrong passphrase doesn't join, the right one does, and
 	# iwd remembers it, for auryn to carry over
 	want "no access point to test with"    ap
-	never "joined with a wrong passphrase" timeout 60 wifi <<< $'1\nnot the passphrase'
+	# refused for the passphrase, not for failing to get that far
+	want "a wrong passphrase wasn't tried" eval "timeout 60 wifi <<< \$'1\\nnot the passphrase' | grep -q \"couldn't join auryntest\""
 	never "joined with a wrong passphrase" joined
 	want "didn't join by name"             timeout 60 wifi <<< $'AurynTest\nhailerishail'
 	want "not joined"                      joined
@@ -98,6 +112,10 @@ offline)
 	# turns up
 	want "tty1 didn't say to type install" within 120 on1 'get online (a cable, or a wifi menu) and install'
 	type1 $'install\n'
+	within 60 on1 'keymap, e.g. us, de, fr [uk]'
+	type1 $'\n'
+	within 10 on1 'timezone (tab completes) [Europe/London]'
+	type1 $'\n'
 	want "install didn't look for wifi"    within 60 on1 'no wifi either'
 	want "no access point to test with"    ap
 	want "tty1 didn't offer the network"   within 90 on1 'auryntest'
@@ -107,8 +125,8 @@ offline)
 	type1 $'hailerishail\n'
 	want "tty1 didn't join"                within 30 on1 'joined auryntest'
 	want "not joined"                      joined
-	# joined, but hwsim has no internet: no auryn, the menu again
-	never "auryn started with no internet" pgrep -f 'auryn/auryn'
+	# joined, but hwsim has no internet: no questions, the menu again
+	never "auryn went on with no internet" on1 'disk (everything on it will be destroyed)'
 	;;
 esac
 

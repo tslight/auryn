@@ -1,0 +1,12 @@
+# the ISO's locales (/etc/locale.gen: en_GB), made as glibc goes in
+[Trigger]
+Type = Package
+Operation = Install
+Operation = Upgrade
+Target = glibc
+
+[Action]
+Description = Generating the ISO's locales...
+When = PostTransaction
+Depends = glibc
+Exec = /usr/bin/locale-gen
