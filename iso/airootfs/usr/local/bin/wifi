@@ -65,23 +65,42 @@ while :; do
 	fi
 	quiet='' empty=0
 
+	# by number or by name: people type the name, and select (numbers
+	# only) just asks again, forever. a name not heard is a hidden network
 	echo
-	PS3="network (enter for the list again): "
-	select item in "${items[@]}" "scan again"; do [[ $item ]] && break; done
-	[[ ${item:-} ]] || exit 1 # no answer: ctrl+d
-	[[ $item == "scan again" ]] && continue
-	n=$((REPLY - 1))
+	for i in "${!items[@]}"; do printf '%2d) %s\n' $((i + 1)) "${items[i]}"; done
+	read -erp "network, by number or name (enter scans again): " r || exit 1 # ctrl+d
+	[[ $r ]] || continue
+	name='' type='' path=''
+	if [[ $r =~ ^[0-9]+$ ]] && (( r >= 1 && r <= ${#items[@]} )); then
+		i=$((r - 1)) name=${names[i]} type=${types[i]} path=${paths[i]}
+	else
+		for i in "${!names[@]}"; do # SSIDs have case, people mostly don't
+			if [[ ${names[i],,} == "${r,,}" ]]; then name=${names[i]} type=${types[i]} path=${paths[i]}; break; fi
+		done
+	fi
+	if [[ ! $name ]]; then
+		read -rp "$r isn't one we heard. a hidden network? [y/N] " yn || exit 1
+		[[ ${yn,,} == y* ]] || continue
+		name=$r type=hidden
+	fi
 
-	args=()
-	# a locked network iwd hasn't joined before needs its passphrase
-	if [[ ${types[n]} == psk ]] && ! prop "${paths[n]}" Network KnownNetwork >/dev/null 2>&1; then
-		IFS= read -rsp "passphrase for ${names[n]}: " pass || exit 1
+	args=() connect=connect
+	# a locked network iwd hasn't joined before needs its passphrase; a
+	# hidden one may be open, so none there is none
+	if [[ $type == psk ]] && ! prop "$path" Network KnownNetwork >/dev/null 2>&1; then
+		IFS= read -rsp "passphrase for $name: " pass || exit 1
 		echo
 		args=(--passphrase "$pass")
+	elif [[ $type == hidden ]]; then
+		IFS= read -rsp "passphrase for $name (enter for none): " pass || exit 1
+		echo
+		[[ $pass ]] && args=(--passphrase "$pass")
+		connect=connect-hidden
 	fi
-	if iwctl "${args[@]}" station "$dev" connect "${names[n]}"; then
-		echo "joined ${names[n]}. good luck found you"
+	if iwctl "${args[@]}" station "$dev" "$connect" "$name"; then
+		echo "joined $name. good luck found you"
 		exit 0
 	fi
-	echo "couldn't join ${names[n]}: wrong passphrase, out of range, or the Nothing got there first"
+	echo "couldn't join $name: wrong passphrase, out of range, or the Nothing got there first"
 done

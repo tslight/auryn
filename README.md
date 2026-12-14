@@ -227,7 +227,7 @@ could safely take, and says why it skipped the rest:
   not /dev/sda: the Arch ISO is on it
   not /dev/mmcblk0: 2G is too small
 1) /dev/nvme0n1  476.9G nvme   SAMSUNG MZVL2512HCJQ-00BL7
-#?
+disk, by number or name: 
 ```
 
 Never offered:
@@ -305,7 +305,9 @@ maps can say.
   with every module. The menu stays hidden unless you hold space.
 - a systemd initramfs that finds root by its partition type and unlocks
   it, so the kernel command line has no `root=` and no `cryptdevice=`
-- TRIM all the way down: discards allowed in the LUKS2 header, a weekly
+- TRIM all the way down: the whole disk discarded before partitioning
+  (the ssd starts as fresh as a secure erase would leave it, minus the
+  hdparm rituals), discards allowed in the LUKS2 header, a weekly
   fstrim, and freed swap trimmed as it goes
 
 **Login**

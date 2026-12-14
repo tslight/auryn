@@ -85,7 +85,7 @@ case ${2:-} in
 	want "no access point to test with"    ap
 	never "joined with a wrong passphrase" timeout 60 wifi <<< $'1\nnot the passphrase'
 	never "joined with a wrong passphrase" joined
-	want "didn't join with the passphrase" timeout 60 wifi <<< $'1\nhailerishail'
+	want "didn't join by name"             timeout 60 wifi <<< $'AurynTest\nhailerishail'
 	want "not joined"                      joined
 	want "iwd didn't remember it"          test -f /var/lib/iwd/auryntest.psk
 	# not for the install that follows
@@ -101,7 +101,7 @@ offline)
 	want "install didn't look for wifi"    within 60 on1 'no wifi either'
 	want "no access point to test with"    ap
 	want "tty1 didn't offer the network"   within 90 on1 'auryntest'
-	want "tty1 has no menu"                within 10 on1 'network (enter for the list again)'
+	want "tty1 has no menu"                within 10 on1 'network, by number or name'
 	type1 $'1\n'
 	want "tty1 didn't ask the passphrase"  within 10 on1 'passphrase for auryntest'
 	type1 $'hailerishail\n'

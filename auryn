@@ -195,7 +195,12 @@ questions() {
 	say "disk (everything on it will be destroyed)"
 	mapfile -t disks < <(disks)
 	(( ${#disks[@]} )) || die "no disk to install to. not even a small one. not even a floppy"
-	select d in "${disks[@]}"; do [[ $d ]] && break; done
+	# by number, or by name (sda, /dev/sda): select alone takes only numbers
+	PS3="disk, by number or name: "
+	select d in "${disks[@]}"; do
+		[[ $d ]] || d=$(printf '%s\n' "${disks[@]}" | awk -v r="$REPLY" '$1 == r || $1 == "/dev/" r')
+		[[ $d ]] && break
+	done
 	[[ ${d:-} ]] || die "no disk chosen: stopping. wise, honestly"
 	DISK=${d%% *}
 
@@ -242,6 +247,11 @@ disk() {
 
 	say "partitioning $DISK"
 	aside "it isn't a hole. a hole would be something. two partitions of nothing, for now"
+	# TRIM all of it: the ssd forgets every block, and gets back to fresh
+	# out of the box speed, as a secure erase would, without hdparm's
+	# suspend dance or the risk of a drive left locked. mkfs.ext4 trims
+	# the luks volume again later; this gets the rest. no TRIM: no matter
+	blkdiscard -f "$DISK" || aside "no TRIM here. the cells will just have to remember"
 	wipefs -af "$DISK"
 	# the root partition's type lets systemd find and unlock it at boot
 	# (systemd-gpt-auto-generator), so the kernel needs no root= at all
