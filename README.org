@@ -1,6 +1,6 @@
 #+HTML: <!-- fnord -->
 #+HTML: <p align="center"><img src="https://capsule-render.vercel.app/api?type=waving&color=0:140a2e,55:3a1f86,100:e2a91b&height=120&section=header&text=auryn&fontSize=64&fontColor=fff1a8&fontAlignY=62&animation=fadeIn" alt="auryn" width="100%"></p>
-#+HTML: <p align="center"><img src="assets/auryn.gif" width="380" alt="AURYN: two snakes, gold and purple, each swallowing the other's tail, forever"></p>
+#+HTML: <p align="center"><img src="assets/auryn-ouroboros.gif" width="400" alt="AURYN: two snakes, gold and purple, each swallowing the other's tail, forever"></p>
 #+HTML: <p align="center"><img src="https://readme-typing-svg.demolab.com?font=JetBrains+Mono&size=15&pause=1400&color=D16DFF&center=true&vCenter=true&width=640&lines=boot.+type+install.+answer+eight+questions,+mostly+with+enter.;never+give+up.+good+luck+will+find+you.;an+Arch+ISO+goes+in.+a+desktop+comes+out.;enter,+enter,+enter.+one+password.+no+regrets*;705+lines+of+bash+and+a+head+full+of+fnords;written+by+someone+who+should+be+doing+something+else;now+with+more+snake.+and+a+luckdragon;the+front+fell+off;*some+regrets" alt="enter, enter, enter, one password, no regrets (some regrets)"></p>
 #+HTML: <p align="center"><a href="https://github.com/tslight/auryn/actions/workflows/test.yml"><img src="https://github.com/tslight/auryn/actions/workflows/test.yml/badge.svg" alt="test"></a> <img src="https://img.shields.io/badge/bash-and_only_bash-3a1f86?labelColor=140a2e&logo=gnubash&logoColor=fff1a8" alt="bash"> <img src="https://img.shields.io/badge/lines-705-e2a91b?labelColor=140a2e" alt="lines"> <img src="https://img.shields.io/badge/yaml_in_the_installer-0-2ea043?labelColor=140a2e" alt="yaml"> <img src="https://img.shields.io/badge/slack-maximal-d16dff?labelColor=140a2e" alt="slack"> <img src="https://img.shields.io/badge/fnords-you_can't_see_them-1abc9c?labelColor=140a2e" alt="fnords"> <img src="https://img.shields.io/badge/you_are-a_pope-e5534b?labelColor=140a2e" alt="pope"> <img src="https://img.shields.io/badge/luckdragon-on_call-fdebd6?labelColor=140a2e" alt="luckdragon"> <img src="https://img.shields.io/badge/the_Nothing-spreading-8b949e?labelColor=140a2e" alt="nothing"> <img src="https://img.shields.io/badge/keyboard-space_cadet-1f6feb?labelColor=140a2e" alt="keyboard"> <img src="https://img.shields.io/badge/wishes-cost_a_memory-f0883e?labelColor=140a2e" alt="wishes"></p>
 
@@ -26,7 +26,7 @@ It's for me. Then future me, who'll have forgotten all this. Then the VM,
 which runs it more than I do. Then you, by accident, on your way to
 something better. archinstall has a menu. Go with God. Or Eris. Or Bob.
 
-#+HTML: <p align="center"><img src="assets/falkor.gif" width="420" alt="Falkor, the luckdragon, looking pleased with himself"></p>
+#+HTML: <p align="center"><img src="assets/luckdragon.gif" width="560" alt="Falkor, the luckdragon, looking pleased with himself"></p>
 
 Falkor the luckdragon is the genie. He grants no wishes (AURYN does
 that); he turns up when it all looks hopeless, laughs that enormous
@@ -294,7 +294,7 @@ of it on every push, and publishes the ISO only if it passes.
 
 #+HTML: <p align="center"><i>Hail Eris. All hail Discordia. Fnord.</i></p>
 #+HTML: <p align="center"><sub>no animals were harmed in the making of this installer. two snakes are eating each other, but they started it. a luckdragon was mildly inconvenienced</sub></p>
-#+HTML: <p align="center"><img src="assets/falkor-home.gif" width="280" alt="Falkor, flying home"></p>
+#+HTML: <p align="center"><img src="assets/luckdragon-home.gif" width="320" alt="Falkor, flying home"></p>
 #+HTML: <p align="center"><i>But that is another story, and shall be told another time.</i></p>
 #+HTML: <p align="center"><img src="https://capsule-render.vercel.app/api?type=waving&color=0:e2a91b,45:3a1f86,100:140a2e&height=90&section=footer" alt="" width="100%"></p>
 #+HTML: <!-- fnord -->
