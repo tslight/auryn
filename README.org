@@ -1,49 +1,27 @@
 #+HTML: <!-- fnord -->
-#+HTML: <p align="center"><img src="https://capsule-render.vercel.app/api?type=waving&color=0:140a2e,55:3a1f86,100:e2a91b&height=120&section=header&text="The Neverending Shell Script"&fontSize=64&fontColor=fff1a8&fontAlignY=62&animation=fadeIn" alt="The Neverending Shell Script" width="100%"></p>
+#+HTML: <p align="center"><img src="https://capsule-render.vercel.app/api?type=waving&color=0:140a2e,55:3a1f86,100:e2a91b&height=120&section=header&text=The%20Neverending%20Shell%20Script&fontSize=48&fontColor=fff1a8&fontAlignY=40&animation=fadeIn" alt="The Neverending Shell Script" width="100%"></p>
 #+HTML: <p align="center"><img src="assets/auryn-snakes.gif" width="400" alt="AURYN: two snakes, swallowing the other's tail, forever"></p>
 #+HTML: <p align="center"><img src="https://readme-typing-svg.demolab.com?font=JetBrains+Mono&size=15&pause=1400&color=D16DFF&center=true&vCenter=true&width=640&lines=boot.+type+install.+answer+eight+questions,+mostly+with+enter.;never+give+up.+good+luck+will+find+you.;an+Auryn+ISO+goes+in.+a+moonchild+comes+out.;enter,+enter,+enter.+one+password.+no+regrets*;716+lines+of+bash+and+a+head+full+of+fnords;written+by+someone+who+should+be+doing+something+else;now+with+more+snake.+and+a+luckdragon;the+front+fell+off;*some+regrets" alt="enter, enter, enter, one password, no regrets (some regrets)"></p>
 #+HTML: <p align="center"><a href="https://github.com/tslight/auryn/actions/workflows/test.yml"><img src="https://github.com/tslight/auryn/actions/workflows/test.yml/badge.svg" alt="test"></a> <img src="https://img.shields.io/badge/bash-bosh-3a1f86?labelColor=140a2e&logo=gnubash&logoColor=fff1a8" alt="bash"> <img src="https://img.shields.io/badge/lines-716-e2a91b?labelColor=140a2e" alt="lines"> <img src="https://img.shields.io/badge/slack-maximal-d16dff?labelColor=140a2e" alt="slack"> <img src="https://img.shields.io/badge/fnords-you_can't_see_them-1abc9c?labelColor=140a2e" alt="fnords"> <img src="https://img.shields.io/badge/you_are-a_pope-e5534b?labelColor=140a2e" alt="pope"> <img src="https://img.shields.io/badge/luckdragon-on_call-fdebd6?labelColor=140a2e" alt="luckdragon"> <img src="https://img.shields.io/badge/the_Nothing-spreading-8b949e?labelColor=140a2e" alt="nothing"> <img src="https://img.shields.io/badge/keyboard-space_cadet-1f6feb?labelColor=140a2e" alt="keyboard"> <img src="https://img.shields.io/badge/systemd-tolerated-b0b0ff?labelColor=140a2e" alt="systemd: tolerated"> <img src="https://img.shields.io/badge/wayland-inevitable-ff6f91?labelColor=140a2e&logo=wayland&logoColor=fff1a8" alt="wayland: inevitable"> <img src="https://img.shields.io/badge/suck-more_or_less-a3e635?labelColor=140a2e" alt="suck: more or less"></p>
 
-#+begin_quote
-Two serpents, one gold and one purple, each the other's tail in it's
-teeth. Nobody knows which one started it. That's how you know it's a
-religion.
-#+end_quote
-
-Engraved on the back of the amulet: DO WHAT YOU WISH. A Crowleyan will
-tell you that's "do what thou wilt" with the serial numbers filed off. A
-Discordian will tell you it's a fnord. Michael Ende would tell you to
-stop. All three are right. The universe contains a maybe, and it's
-usually hiding in the man page.
-
-auryn takes a freshly booted Arch ISO and leaves behind a [[https://github.com/tslight/moonchild][moonchild]]
-and nothing else. The Nothing is a feature. One bash script, which
-copies files and runs pacman. It doesn't tangle, template,
-containerise or believe in anything. Convictions cause convicts.
-
-It's for me. Then future me, who'll have forgotten all this. Then the VM,
-which runs it more than I do. Then you, by accident, on your way to
-something better. archinstall has a menu. Go with God. Or Eris. Or Bob.
+Auryn takes a freshly booted Arch ISO and leaves behind a [[https://github.com/tslight/moonchild][moonchild]]
+and nothing else. The Nothing is a feature. 
 
 #+HTML: <p align="center"><img src="assets/falkor-sky.gif" width="100%" alt="Falkor, the luckdragon, looking pleased with himself"></p>
 
-Falkor the luckdragon is the genie. He grants no wishes (AURYN does
-that); he turns up when it all looks hopeless, laughs that enormous
-laugh, and says "never give up, and good luck will find you", which is
-lovely and also not a retry policy. (The retry policy is three times.
-He doesn't know. We don't tell him.)
+It's for me. Then future me, who'll have forgotten all this. Then the
+VM, which runs it more than I do. Then you, by accident, on your way
+to something better. =archinstall= has a menu. The Dude abides...
 
 * Invocation
 
 1. Download [[https://github.com/tslight/auryn/releases/download/iso/auryn-x86_64.iso][the ISO]]
    (under 1GB), built and tested by CI, weekly and on every push.
-2. Write it to a stick. Check =/dev/sdX=. Check it again. Only the
-   madman is absolutely sure.
+2. Write it to a stick.
    #+begin_src sh
-   dd if=auryn-x86_64.iso of=/dev/sdX bs=4M oflag=sync status=progress
+     dd if=auryn-x86_64.iso of=/dev/sdX bs=4M oflag=sync status=progress
    #+end_src
-3. Boot it under UEFI. A root shell, a large ascii snake, an itch.
-4. Type =install=.
+3. Boot it & type =install=.
 
 #+HTML: <p align="center"><img src="assets/iso.gif" width="900" alt="the auryn ISO: boot, the snake, install, a few questions, a lot of pacman"></p>
 
@@ -88,18 +66,18 @@ The Law of Fives holds, as it always does once you go looking.
   own laptop.
 
 Then every answer, and what's on the disk now, and you type the disk's
-name to wipe it (or =no=, to start again). Then it TRIMs the whole SSD,
-encrypts it, pulls the latest of everything from the Arch repos, and
-leaves you at "reboot now?". Pull the stick. Type the password once.
-You're in.
+name to wipe it (or =no=, to start again). Then it TRIMs the whole
+SSD, encrypts it, pulls the latest of everything from the Arch repos,
+and leaves you at "reboot now?". Pull the stick. Type the password
+once.  You're in.
 
 *No auryn ISO?* Arch's works: auryn is written for it first. Except for
 the Broadcom wifi in 2012-2017 MacBooks, which Arch's ISO can't drive, so
 bring a cable. Get online (=iwctl=), then:
 
 #+begin_src sh
-curl -L https://github.com/tslight/auryn/archive/main.tar.gz | tar xz
-auryn-main/auryn
+  curl -L https://github.com/tslight/auryn/archive/main.tar.gz | tar xz
+  auryn-main/auryn
 #+end_src
 
 Curl into tar into a stranger's script, as root. I'm the stranger. I
@@ -291,8 +269,8 @@ of it on every push, and publishes the ISO only if it passes.
 - Tuned for the four laptops I own, a sample size that would get a
   statistician sectioned. It works on yours the way a horoscope does.
 
-#+HTML: <p align="center"><i>Hail Eris. All hail Discordia. Fnord.</i></p>
-#+HTML: <p align="center"><sub>no animals were harmed in the making of this installer. two snakes are eating each other, but they started it. a luckdragon was mildly inconvenienced</sub></p>
+#+HTML: <p align="center"><i>Hail Eris. The Dude abides in Discordia. Fnord.</i></p>
+#+HTML: <p align="center"><sub>No animals were harmed in the making of this installer. Two snakes are eating each other, but they started it. A luckdragon was mildly inconvenienced.</sub></p>
 #+HTML: <p align="center"><img src="assets/falkor-sky-home.gif" width="100%" alt="Falkor, flying home"></p>
 #+HTML: <p align="center"><i>But that is another story, and shall be told another time.</i></p>
 #+HTML: <p align="center"><img src="https://capsule-render.vercel.app/api?type=waving&color=0:e2a91b,45:3a1f86,100:140a2e&height=90&section=footer" alt="" width="100%"></p>
