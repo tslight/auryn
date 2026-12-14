@@ -86,7 +86,7 @@ case ${2:-} in
 	# tty1: a shell, saying how, and nothing started by itself. install
 	# gets online over the cable and runs auryn. stop it at its first
 	# question, so test/vm can install from the serial line
-	want "tty1 didn't say to type install" within 120 on1 'get online (a cable, or a wifi menu) and install'
+	want "tty1 didn't say to type install" within 120 on1 'install is the cure'
 	want "tty1 hasn't the ascii auryn"     on1 '/%%%@@%%%%\          //%%%%%%%%%%/' # the purple snake's head
 	never "auryn started by itself"        pgrep -f 'auryn/auryn'
 	type1 $'install\n'
@@ -115,7 +115,7 @@ case ${2:-} in
 offline)
 	# no cable, no wifi yet: install waits, saying so. then a radio
 	# turns up
-	want "tty1 didn't say to type install" within 120 on1 'get online (a cable, or a wifi menu) and install'
+	want "tty1 didn't say to type install" within 120 on1 'install is the cure'
 	type1 $'install\n'
 	within 60 on1 'keymap, e.g. us, de, fr [uk]'
 	type1 $'\n'
