@@ -1,0 +1,293 @@
+#+TITLE: auryn
+
+[[file:assets/auryn.svg]]
+
+[[https://github.com/tslight/auryn/actions/workflows/test.yml][file:https://github.com/tslight/auryn/actions/workflows/test.yml/badge.svg]]
+
+#+begin_quote
+Two serpents, one light and one dark, each with its teeth in the other's
+tail. Nobody knows which one started it. That's how you know it's a
+religion.
+#+end_quote
+
+Engraved on the back of the amulet: DO WHAT YOU WISH. A Crowleyan will
+tell you that's "do what thou wilt" with the serial numbers filed off. A
+Discordian will tell you it's a fnord. Michael Ende would tell you to
+stop. All three are right. The universe contains a maybe, and it's
+usually hiding in the man page.
+
+auryn takes a freshly booted Arch ISO and leaves behind a
+[[https://github.com/tslight/moonchild][moonchild]] desktop and nothing
+else. The Nothing is a feature. One bash script, which copies files and
+runs pacman. It doesn't tangle, template, containerise or believe in
+anything. Convictions cause convicts.
+
+It's for me. Then future me, who'll have forgotten all this. Then the VM,
+which runs it more than I do. Then you, by accident, on your way to
+something better. archinstall has a menu. Go with God. Or Eris. Or Bob.
+
+[[file:assets/falkor.gif]]
+
+Falkor the luckdragon is the genie. He grants no wishes (AURYN does
+that); he turns up when it all looks hopeless, laughs that enormous
+laugh, and says "never give up, and good luck will find you", which is
+lovely and also not a retry policy. (The retry policy is three times.
+He doesn't know. We don't tell him.)
+
+* Invocation
+
+1. Download [[https://github.com/tslight/auryn/releases/download/iso/auryn-x86_64.iso][the ISO]]
+   (under 1GB), built and tested by CI, weekly and on every push.
+2. Write it to a stick. Check =/dev/sdX=. Check it again. Only the
+   madman is absolutely sure.
+   #+begin_src sh
+   dd if=auryn-x86_64.iso of=/dev/sdX bs=4M oflag=sync status=progress
+   #+end_src
+3. Boot it under UEFI. A root shell, a large ascii snake, an itch.
+4. Type =install=.
+
+[[file:assets/iso.gif]]
+
+=install= runs auryn. With arguments it's still coreutils' =install=,
+because I'm not a monster. ctrl+c, at any point, to lose your nerve with
+dignity.
+
+The questions, OpenBSD style, with my answers in brackets for those of us
+who'd rather press enter than think:
+
+#+begin_example
+keymap, e.g. us, de, fr [uk]:
+timezone (tab completes) [Europe/London]:
+  ...a cable by itself, else a menu of the wifi it can hear...
+disk, by number or name [1]:
+hostname [falkor]:
+username [oxff]:
+your name, for git and mail [~Not Toby]:
+email [0x2b@0xff.art]:
+password (for the disk, the user and root):
+#+end_example
+
+Eight, which is five and three, and three is how many you actually type.
+The Law of Fives holds, as it always does once you go looking.
+
+- *Keyboard first*, so everything after is typed on the right keys: the
+  wifi passphrase, the password, and the disk prompt at every boot. It
+  sets the language too: English, that country's way.
+- *Timezone* sets the clock and the wifi's legal channels. Separate,
+  because a British keyboard goes on holiday and comes back with a tan
+  and the same keys.
+- *Wifi* by number or name, hidden networks too, passphrase shown as you
+  type it, as OpenBSD does: wifi passphrases are line noise, and it's not
+  the disk's. Remembered by the ISO, then by the new system.
+- *Disk*: only ones it could safely take (not the stick, nothing mounted
+  or in use, nothing read-only or under 16G), and it says why it skipped
+  the rest.
+- *Hostname*: someone or somewhere from Fantasia or /Illuminatus!/, under
+  ten letters, because you'll type it into ssh for years.
+- *Name and email* go into git and Emacs, so the commits are yours.
+- *One password* for the disk, you, and root. Everyone's a pope on their
+  own laptop.
+
+Then every answer, and what's on the disk now, and you type the disk's
+name to wipe it (or =no=, to start again). Then it TRIMs the whole SSD,
+encrypts it, pulls the latest of everything from the Arch repos, and
+leaves you at "reboot now?". Pull the stick. Type the password once.
+You're in.
+
+*No auryn ISO?* Arch's works: auryn is written for it first. Except for
+the Broadcom wifi in 2012-2017 MacBooks, which Arch's ISO can't drive, so
+bring a cable. Get online (=iwctl=), then:
+
+#+begin_src sh
+curl -L https://github.com/tslight/auryn/archive/main.tar.gz | tar xz
+auryn-main/auryn
+#+end_src
+
+Curl into tar into a stranger's script, as root. I'm the stranger. I
+wouldn't trust me either. [[file:auryn][Read it first]]: 693 lines, many
+of them comments in which I apologise.
+
+** Knobs
+
+In the environment. All optional.
+
+| variable         | default                     | what                                                     |
+|------------------+-----------------------------+----------------------------------------------------------|
+| =SWAP=           | =4G=                        | the swapfile                                             |
+| =KERNEL_ARGS=    |                             | extra kernel command line                                |
+| =PKGCACHE=       |                             | a package cache to read and fill, so the next box is free |
+| =MOONCHILD=      | github.com/tslight/moonchild | where moonchild's source lives                           |
+| =MOONCHILD_REPO= | its releases                | its signed pacman repo                                   |
+
+* What you get
+
+[[file:assets/tour.gif]]
+
+A black screen, with ideas. Then: moonchild, foot, librewolf, emacs,
+nvim, tmux, yazi, and the rest of my dotfiles from first boot. Nothing
+listening on the network. Nothing you didn't ask for, unless I asked for
+it on your behalf, which I did, a lot.
+
+** What's different from stock Arch, and why
+
+Stock Arch is whatever you typed after =pacstrap=. This is what I type.
+
+| what                | stock Arch                     | auryn                                                                   | why                                                                        |
+|---------------------+--------------------------------+-------------------------------------------------------------------------+----------------------------------------------------------------------------|
+| kernel              | =linux=                        | =linux-lts=, ~preempt=full~, no watchdogs                                | fewer surprises; full preemption keeps the desktop smooth under load       |
+| boot                | your problem                   | systemd-boot, two UKIs (default, fallback), menu hidden, editor off      | no grub. grub is for birds                                                 |
+| initramfs           | busybox hooks                  | systemd hooks, =sd-encrypt=, root found by GPT partition type            | no ~root=~ on the command line, nothing to get wrong                       |
+| disk                | your problem                   | whole-disk TRIM, 1G ESP, LUKS2 (argon2id, 500ms) round ext4, =noatime=  | encrypted, fresh, and half a second to unlock, not two                     |
+| ssd                 | weekly fstrim if you ask       | TRIM through LUKS, no dm-crypt workqueues, fstrim timer, trimmed swap   | it's 2026. spinning disks have earned their rest                           |
+| swap                | none                           | zram the size of RAM (zstd), and a 4G swapfile behind it                 | 4GB MacBook Airs exist, and so do browsers                                 |
+| memory              | the kernel's OOM killer, late  | systemd-oomd on the apps' slice, after 10s of pressure                   | it kills the browser tab, not the session                                  |
+| vm sysctls          | defaults                       | dirty 3%/10%, =vfs_cache_pressure= 50, zram-tuned swappiness, MGLRU 1s | writes go out sooner; the desktop stays responsive when RAM runs out       |
+| low RAM (<8GB)      | n/a                            | huge pages on request only, librewolf's low-RAM prefs                    | 4GB is not a lot of RAM in 2026. it wasn't in 2016                         |
+| network             | nothing                        | iwd, systemd-networkd, systemd-resolved; no LLMNR or mDNS                | no NetworkManager. nothing on the LAN talks to us                          |
+| wifi                | nothing                        | the ISO's networks copied over; legal channels from the timezone         | you typed that passphrase once. once                                       |
+| firmware            | =linux-firmware=, all of it    | only what this machine's devices want (by vendor, and by wifi driver)   | hundreds of MB you'll never load                                           |
+| login               | a getty and a password         | tty1 logs you in once per boot and starts moonchild; then passwords      | the disk password already proved who you are. see below                    |
+| desktop             | none                           | moonchild, from its own signed repo                                      | it's the point                                                             |
+| keyboard            | as printed on the keys         | the Symbolics layout (see below), uk keymap everywhere                   | Lisp machines were right                                                   |
+| console             | the default font               | Terminus, bold                                                           | legible on a 13" at 2am                                                    |
+| locale and time     | your problem                   | en_GB, Europe/London (by default), regdom GB                             | it's my installer                                                          |
+| root                | locked if you like             | same password as you; =wheel= gets sudo                                  | emergency mode needs a way in                                              |
+| faillock            | 3 tries                        | 5 tries, then 10 minutes                                                 | the lock screen counts too; a fumble shouldn't cost a laptop               |
+| journal             | up to 10% of the disk          | 100M                                                                     | nobody reads past page one                                                 |
+| shutdown            | 90s for a stuck service        | 10s                                                                      | life's too short                                                           |
+| power key           | power off                      | press to suspend, hold to power off                                      | laptops                                                                    |
+| laptops             | nothing                        | tlp and thermald on Intel, power-profiles-daemon on AMD, per-Mac tuning | batteries                                                                  |
+| battery             | charges to 100%                | 75-80% where the firmware allows (ThinkPads)                             | it wears slowest there. =touch /run/fullcharge= for a trip                 |
+| usb sticks          | the whole of RAM in flight     | 16-64MB of unwritten data, at most                                       | so "copied" means copied, and eject is quick                               |
+| sysrq               | partly                         | all of it                                                                | alt+sysrq+reisub. the bottom of the pit has a ladder                       |
+| =kptr_restrict=     | the default                    | 2                                                                        | kernel addresses are nobody's business                                     |
+| pacman              | as shipped                     | colour, Arch's geo mirror first, weekly cache cleaning                   | the fastest mirror is the near one                                         |
+| makepkg             | one core                       | all of them                                                              | why buy cores                                                              |
+| =vi=                | not installed                  | nvim                                                                     | muscle memory                                                              |
+| browser             | none                           | librewolf, locked down by policy, the default for everything             | the internet is hostile                                                    |
+| ssh                 | no keepalive                   | 15s keepalive, 10s connect timeout                                       | dead links die quickly                                                     |
+
+** The keyboard
+
+I have a Symbolics problem. The Lisp machine keyboards (the space-cadet,
+and Symbolics' after it) put Control right beside the space bar, under
+the thumb, where God intended, and pushed Meta, Super and Hyper out
+along the row. Then the PC happened, and Control moved to the far corner
+to make room for a key that shouts. Fifty years of emacs pinky followed.
+
+So every machine I own gets the Lisp machine back, in a udev hwdb that
+remaps at the kernel, below X, Wayland and the console:
+Control under the thumbs, Alt beside it, Super in the corner where
+Control used to be, Caps Lock is Escape. It's per keyboard (MacBooks,
+ThinkPads, the Dell, the Microsoft ergos), it looks deranged, and it's
+correct. The long version, with diagrams and zealotry:
+[[https://github.com/tslight/kbd][tslight/kbd]].
+
+** Logging in, and out
+
+No display manager. agetty, which was here first, and a few lines of
+=.bash_profile=. tty1 logs you in by itself *once per boot*, and starts
+moonchild; after that, it's a password, like any console.
+
+| what happens                                    | then                                        |
+|-------------------------------------------------+---------------------------------------------|
+| you quit moonchild                              | your shell on tty1, still logged in         |
+| you try to quit it, or start anything, locked   | you can't: locked, it takes no bindings     |
+| it crashes, or is killed, locked or not         | password prompt. no shell left behind       |
+| alt+sysrq+k, e or i at the lock screen          | password prompt                             |
+| the locker crashes                              | still locked                                |
+| ctrl+alt+F2                                     | another console, password prompt            |
+
+Once per boot is a marker in =/run= that only root can write, and it
+fails closed. moonchild exits 0 only when you quit it, and
+=.bash_profile= ends the login on anything else. The classic autologin
+holes are a desktop that dies and leaves a shell, and a getty that logs
+you straight back in. I've fallen down both. =test/checks= is what scar
+tissue looks like in bash: it kills moonchild six ways, sysrqs it,
+restarts the getty, types blind at the lock screen, and wants a password
+prompt every time.
+
+Quit to the shell and walk away, though, and it's an open console.
+=vlock -a=. If you remember. Remembering is the hard part.
+
+* Grimoire
+
+| file           | what                                                                  |
+|----------------+-----------------------------------------------------------------------|
+| [[file:auryn][auryn]]          | the installer                                                         |
+| [[file:packages][packages]]       | what gets installed: names, =#= comments, nothing else                |
+| [[file:rootfs][rootfs/]]        | copied onto the new system before pacstrap                            |
+| [[file:machines][machines/]]      | =machines/<model>/=, for the machine whose firmware says it's =<model>= |
+| [[file:home][home/]]          | copied into the new user's home                                       |
+| [[file:iso][iso/]]           | the ISO: =build=, =install=, the wifi menu, the greeting              |
+| [[file:test][test/]]          | =vm= runs it all in qemu; =checks= and =isochecks= look around        |
+| [[file:survey][survey]]         | what a running box has drifted to, to bring home                      |
+
+A file in =rootfs/= must be unowned or a package's config file (pacman
+keeps ours and leaves its own as =.pacnew=). =<file>.lowram= is appended
+to =<file>= under 8GB of RAM and dropped above it. =rootfs/= and =home/=
+are plain files tangled from =~/etc=: auryn never tangles, never runs
+emacs, never argues with your reality tunnel. It just builds it.
+
+* The moonchild repo
+
+Trust no one. Then trust exactly one key. moonchild's CI signs every
+package with a key that lives only in its =REPO_KEY= secret; auryn adds
+the repo with ~SigLevel = Required~ and trusts that key alone. Signed by
+anyone else, or no one, and the install stops. To make the key, somewhere
+it never touches a disk:
+
+#+begin_src sh
+export GNUPGHOME=$(mktemp -d)
+gpg --batch --passphrase '' --quick-gen-key 'moonchild repo' ed25519 sign never
+fpr=$(gpg --with-colons --list-keys | awk -F: '/^fpr/{print $10; exit}')
+gpg --armor --export-secret-keys "$fpr" | gh secret set REPO_KEY -R tslight/moonchild
+gpg --export "$fpr" > rootfs/usr/share/pacman/keyrings/moonchild.gpg
+echo "$fpr:4:" > rootfs/usr/share/pacman/keyrings/moonchild-trusted
+rm -rf "$GNUPGHOME"
+#+end_src
+
+If anyone else ever gets it, you're in Chapel Perilous. Exits: paranoia,
+agnosticism, or =gpg= again.
+
+* Testing
+
+Belief is the death of intelligence, so nothing here is believed: it's
+installed into a VM and attacked, every time.
+
+| command              | what                                                            |
+|----------------------+-----------------------------------------------------------------|
+| =test/vm=            | install into a fresh qemu disk from Arch's ISO, boot it, check it |
+| =test/vm install=    | just the install                                                |
+| =test/vm check=      | boot, unlock, log in, run =test/checks=, then the sysrq boots   |
+| =test/vm look=       | boot it in a window, unlocked                                   |
+| =test/vm iso=        | build the auryn ISO, inside Arch's                              |
+| ~ISO=auryn test/vm~  | the lot, from the auryn ISO, wired and with no network at all  |
+
+~MOONCHILD_SRC~, set to a moonchild checkout, swaps that in, to test it
+before it's pushed. Needs =qemu-base=, =edk2-ovmf=, and =passt=;
+everything lands in =~/.cache/auryn=. The wifi menu is tested against
+=mac80211_hwsim=: two fake radios that can only hear each other.
+Simulated radios, simulated network, simulated competence. CI runs all
+of it on every push, and publishes the ISO only if it passes.
+
+* FQA
+
+- *Is it secure?* LUKS2, a signed repo, nothing listening, and a lock
+  screen attacked more thoroughly than my self-esteem. It's as secure as
+  a laptop left in a pub. Lock it.
+- *Why bash?* It runs everywhere and is nobody's idea of a good time.
+- *Why is the README so long?* It used to be three times this. Priorities.
+- *Who is Bob?* If you have to ask, you haven't got Slack.
+- *Is any of this true?* Yes. No. Fnord.
+
+* Caveats
+
+- The disk is wiped. All of it. That's the product. Kallisti.
+- UEFI, 64-bit, SSDs: roughly 2012 on. BIOS and 32-bit EFI get told no.
+  A spinning disk doesn't, it just gets tuned for an SSD and finds out.
+- A few keymaps (Czech, Slovak, Lithuanian, Hebrew, Tajik) type slightly
+  differently on the console and the desktop. Use plain letters in the
+  password, or a us keymap. Or learn to type in Prague.
+- Tuned for the four laptops I own, a sample size that would get a
+  statistician sectioned. It works on yours the way a horoscope does.
