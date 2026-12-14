@@ -65,8 +65,9 @@ case ${2:-} in
 	want "no wl, for broadcom wifi"        modinfo -n wl
 	# wl's package blacklists brcmfmac, the driver of most broadcom wifi
 	# since 2015: ours keeps it, and keeps the rest out of wl's way
-	never "brcmfmac is blacklisted"        eval 'modprobe -c | grep -qx "blacklist brcmfmac"'
-	want "bcma isn't blacklisted, for wl"  eval 'modprobe -c | grep -qx "blacklist bcma"'
+	# grep -q from <(), not a pipe: pipefail counts the writer's SIGPIPE
+	never "brcmfmac is blacklisted"        grep -qx "blacklist brcmfmac" < <(modprobe -c)
+	want "bcma isn't blacklisted, for wl"  grep -qx "blacklist bcma" < <(modprobe -c)
 	want "caps lock isn't escape"          cmp /etc/udev/hwdb.d/90-sc-kbd.hwdb "$src/rootfs/etc/udev/hwdb.d/90-sc-kbd.hwdb"
 	# links compared as links: rootfs's vi points at nvim, which only the
 	# installed system has
@@ -97,7 +98,7 @@ case ${2:-} in
 	# iwd remembers it, for auryn to carry over
 	want "no access point to test with"    ap
 	# refused for the passphrase, not for failing to get that far
-	want "a wrong passphrase wasn't tried" eval "timeout 60 wifi <<< \$'1\\nnot the passphrase' | grep -q \"couldn't join auryntest\""
+	want "a wrong passphrase wasn't tried" grep -q "couldn't join auryntest" < <(timeout 60 wifi <<< $'1\nnot the passphrase')
 	never "joined with a wrong passphrase" joined
 	want "didn't join by name"             timeout 60 wifi <<< $'AurynTest\nhailerishail'
 	want "not joined"                      joined
