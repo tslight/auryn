@@ -23,7 +23,7 @@ to something better. =archinstall= has a menu. The Dude abides...
    #+end_src
 3. Boot it & type =install=.
 
-#+HTML: <p align="center"><img src="assets/iso.gif" width="900" alt="the auryn ISO: boot, the snake, install, a few questions, a lot of pacman"></p>
+#+HTML: <p align="center"><img src="assets/installer.gif" width="900" alt="the auryn ISO: boot, the snakes, install, a few questions, a lot of pacman"></p>
 
 =install= runs auryn. With arguments it's still coreutils' =install=,
 because I'm not a monster. ctrl+c, at any point, to lose your nerve with
@@ -98,7 +98,7 @@ In the environment. All optional.
 
 * What you get
 
-#+HTML: <p align="center"><img src="assets/tour.gif" width="900" alt="the installed system, being shown around"></p>
+#+HTML: <p align="center"><img src="assets/desktop-tour.gif" width="900" alt="the installed system: librewolf, tmux with yazi and bottom, emacs, alt-tab, and a second desktop"></p>
 
 A black screen, with ideas. Then: moonchild, foot, librewolf, emacs,
 nvim, tmux, yazi, and the rest of my dotfiles from first boot. Nothing
