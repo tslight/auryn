@@ -134,6 +134,14 @@ want "no autologin marker"            test -e /run/autologin
 never "greetd is still here"          pacman -Q greetd
 never "there's a greeter user"        getent passwd greeter
 want "librewolf isn't the browser"    is "$(runuser -u "$user" -- xdg-mime query default x-scheme-handler/https)" librewolf.desktop
+# another browser made itself the default, in the user's own list, which
+# outranks the system's: the next login takes it back
+runuser -u "$user" -- xdg-mime default chromium.desktop x-scheme-handler/https text/html
+runuser -u "$user" -- bash -lc true
+for t in x-scheme-handler/https text/html; do
+	want "a login leaves $t to chromium" is "$(runuser -u "$user" -- xdg-mime query default $t)" librewolf.desktop
+done
+want "no BROWSER at login"            is "$(runuser -u "$user" -- bash -lc 'echo "$BROWSER"')" librewolf
 want "no nerd font for yazi's icons"  sh -c 'fc-list :charset=f07b family | grep -q Nerd'
 
 # the user
@@ -179,6 +187,7 @@ never "something listens for mDNS/LLMNR" sh -c 'ss -Hlntu | grep -qE ":(5353|535
 # packages: only what this hardware wants
 never "all of linux-firmware is here" pacman -Q linux-firmware
 never "tlp without a battery"         pacman -Q tlp
+never "upower without a battery"      pacman -Q upower
 want "base-devel isn't installed"     pacman -Q base-devel
 want "media-session, not wireplumber" pacman -Q wireplumber pipewire-alsa
 for u in pipewire.service pipewire-pulse.service wireplumber.service; do

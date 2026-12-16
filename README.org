@@ -135,6 +135,7 @@ Stock Arch is whatever you typed after =pacstrap=. This is what I type.
 | shutdown            | 90s for a stuck service        | 10s                                                                      | life's too short                                                           |
 | power key           | power off                      | press to suspend, hold to power off                                      | laptops                                                                    |
 | laptops             | nothing                        | tlp and thermald on Intel, power-profiles-daemon on AMD, per-Mac tuning | batteries                                                                  |
+| low battery         | dies at 0%, mid-write          | powers off at 7%, warning at 20% and 10% (upower)                        | a clean shutdown beats a corrupted one                                     |
 | battery             | charges to 100%                | 75-80% where the firmware allows (ThinkPads)                             | it wears slowest there. =touch /run/fullcharge= for a trip                 |
 | usb sticks          | the whole of RAM in flight     | 16-64MB of unwritten data, at most                                       | so "copied" means copied, and eject is quick                               |
 | sysrq               | partly                         | all of it                                                                | alt+sysrq+reisub. the bottom of the pit has a ladder                       |

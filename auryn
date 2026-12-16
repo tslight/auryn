@@ -39,7 +39,7 @@ PKGCACHE=${PKGCACHE:-}       # a package cache to reuse across installs
 SERVICES=(getty@tty1 iwd systemd-networkd systemd-resolved systemd-timesyncd
           systemd-boot-update systemd-oomd fstrim.timer paccache.timer)
 USER_SERVICES=(pipewire pipewire-pulse wireplumber)
-MAYBE=(tlp power-profiles-daemon thermald) # if hardware() picked them
+MAYBE=(tlp power-profiles-daemon thermald upower) # if hardware() picked them
 
 DIR=$(cd "$(dirname "$0")" && pwd)
 MNT=/mnt
@@ -446,7 +446,9 @@ hardware() {
 	# a laptop. amd (the x13) is best left to the kernel's amd-pstate, with
 	# power-profiles-daemon on top; tlp fights it. intel (the x280, the
 	# macbooks) gets tlp, and intel's thermal daemon.
+	# all of them get upower, to power off at 7% (its .conf.d says so)
 	if laptop; then
+		echo upower
 		if grep -q AuthenticAMD /proc/cpuinfo; then
 			echo power-profiles-daemon
 		else
