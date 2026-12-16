@@ -95,6 +95,7 @@ In the environment. All optional.
 | =PKGCACHE=       |                             | a package cache to read and fill, so the next box is free |
 | =MOONCHILD=      | github.com/tslight/moonchild | where moonchild's source lives                           |
 | =MOONCHILD_REPO= | its releases                | its signed pacman repo                                   |
+| =IVORY=          | github.com/tslight/ivory    | where moonchild's bar lives, built if the repo isn't up  |
 
 * What you get
 

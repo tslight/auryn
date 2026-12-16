@@ -122,6 +122,7 @@ echo "== checks"
 want "system isn't running cleanly"   is "$(systemctl is-system-running)" running
 want "hostname isn't $host"           is "$(</etc/hostname)" "$host"
 want "moonchild isn't running"        pgrep -x moonchild
+want "no ivory, so no bar"            wait1 pgrep -u "$user" -x ivory
 want "moonchild hasn't the keymap"    grep -qxz XKB_DEFAULT_LAYOUT=gb "/proc/$(pgrep -xo moonchild)/environ"
 parent() { ps -o comm= -p "$(awk '{print $4}' "/proc/$1/stat")"; }
 # tty1 logged the user in by itself and .bash_profile started moonchild
@@ -196,7 +197,9 @@ fpr=$(cut -d: -f1 /usr/share/pacman/keyrings/moonchild-trusted 2>/dev/null)
 want "no moonchild repo key"          test -n "$fpr"
 want "pacman doesn't know the key"    pacman-key --list-keys "$fpr"
 want "the moonchild repo isn't signed only" is "$(awk '/^\[/{s=$0} s=="[moonchild]" && /^SigLevel/{print $3}' /etc/pacman.conf)" Required
-want "moonchild isn't from its repo"  sh -c "pacman -Sl moonchild | grep -q 'installed'"
+for p in moonchild-git ivory-git; do
+	want "$p isn't from its repo"      sh -c "pacman -Sl moonchild | grep -q '^moonchild $p .*installed'"
+done
 # the power key, by the keyboard on the macbooks: suspend, not off
 login1prop() { busctl get-property org.freedesktop.login1 /org/freedesktop/login1 org.freedesktop.login1.Manager "$1"; }
 want "the power key powers off"       is "$(login1prop HandlePowerKey)" 's "suspend"'
