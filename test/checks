@@ -35,6 +35,14 @@ wait1() { local _; for _ in $(seq $((${WAIT:-20} * 2))); do "$@" && return 0; sl
 press() { printf '\nKEYS %s\n' "$*"; sleep 2; } # a line of its own
 # the last keys these checks will see pressed: they kill everything
 lastpress() { printf '\nKEYS! %s\n' "$*"; sleep 120; }
+# mod+ctrl+backspace is ivory's power menu (fuzzel), and q leaves only
+# quit in it: none of the others has a q
+powerquit() {
+	press meta_l-ctrl-backspace
+	want "mod+ctrl+backspace has no power menu" wait1 pgrep -u "$user" -x fuzzel
+	press q
+	press ret
+}
 gettyon() { awk -v t="$1" '$1 == t' <<< "$(ps -C agetty -o tty=,args=)"; }
 getty1() { gettyon tty1; }
 askingon() { [[ $(gettyon "$1") && $(gettyon "$1") != *--autologin* ]]; }
@@ -405,8 +413,8 @@ pkill -u "$user" -x foot
 
 # unlocked: quitting gives the shell back, still logged in, and nothing
 # of the desktop left running
-press meta_l-ctrl-backspace
-want "mod+ctrl+backspace doesn't quit" wait1 gone
+powerquit
+want "the power menu's quit doesn't quit" wait1 gone
 sleep 3
 want "quitting logged $user out"      shell1
 never "quitting brought a login prompt" asking
@@ -437,8 +445,8 @@ never "the shell's jobs outlived it"  pgrep -u "$user" -fx 'sleep 100[01]'
 
 # a quit, then logging out
 in1 "to log out"
-press meta_l-ctrl-backspace
-want "mod+ctrl+backspace doesn't quit again" wait1 gone
+powerquit
+want "the power menu's quit doesn't quit again" wait1 gone
 sleep 3
 type1 $'logout\n'
 after "logging out"
