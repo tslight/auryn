@@ -150,6 +150,12 @@ for t in x-scheme-handler/https text/html; do
 	want "a login leaves $t to chromium" is "$(runuser -u "$user" -- xdg-mime query default $t)" librewolf.desktop
 done
 want "no BROWSER at login"            is "$(runuser -u "$user" -- bash -lc 'echo "$BROWSER"')" librewolf
+# dark, every toolkit: gsettings (gtk, libadwaita), and qt through gtk.
+# and emacs keys in gtk's text boxes
+for k in "color-scheme 'prefer-dark'" "gtk-theme 'Adwaita-dark'" "gtk-key-theme 'Emacs'"; do
+	want "gsettings' ${k%% *} isn't ours" is "$(runuser -u "$user" -- gsettings get org.gnome.desktop.interface "${k%% *}")" "${k#* }"
+done
+want "qt doesn't ask gtk at login"   is "$(runuser -u "$user" -- bash -lc 'echo "$QT_QPA_PLATFORMTHEME"')" gtk3
 want "no nerd font for yazi's icons"  sh -c 'fc-list :charset=f07b family | grep -q Nerd'
 
 # the user

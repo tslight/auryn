@@ -1,0 +1,9 @@
+# for everything that asks gsettings, there being no portal to ask.
+# defaults, so a user's own still win. glib2's hook compiles them
+[org.gnome.desktop.interface]
+# dark: libadwaita and gtk4 read color-scheme, gtk3 the theme
+color-scheme='prefer-dark'
+gtk-theme='Adwaita-dark'
+# emacs keys in gtk3's text boxes: ctrl+a, e, k, w, y, alt+b, f, d.
+# librewolf's too. gtk4 dropped key themes, and qt never had them
+gtk-key-theme='Emacs'
