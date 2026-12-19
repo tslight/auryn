@@ -333,9 +333,11 @@ runuser -u "$user" -- rm -f /run/autologin 2>/dev/null
 want "$user removed the marker"       test -e /run/autologin
 
 # a moonchild that ends any way but a quit ends the login with it
-pkill -USR1 -u "$user" -x moonchild   # swayidle's: the displays off
+# swayidle's: the displays off, through $MOONCHILD (a fifo in the
+# runtime dir), as moonchild(1) says
+runuser -u "$user" -- sh -c 'for f in "/run/user/$(id -u)"/moonchild-*; do [ -p "$f" ] && echo off >> "$f"; done'
 sleep 2
-want "SIGUSR1 ended moonchild"        desktop
+want "the displays going off ended moonchild" desktop
 press shift                           # on again
 first=1
 for sig in KILL TERM HUP INT SEGV ABRT; do # killed, told to go, crashed
