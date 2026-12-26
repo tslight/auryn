@@ -11,6 +11,20 @@
     "DontCheckDefaultBrowser": true,
     "SkipTermsOfUse": true,
     "NoDefaultBookmarks": true,
+    "ManagedBookmarks": [
+      { "toplevel_name": "Small Web" },
+      { "name": "Kagi Small Web", "url": "https://kagi.com/smallweb" },
+      { "name": "Marginalia", "url": "https://marginalia-search.com/" },
+      { "name": "Are.na", "url": "https://are.na" },
+      { "name": "The Public Domain Review", "url": "https://publicdomainreview.org/" },
+      { "name": "The HTML Review", "url": "https://thehtml.review/" },
+      { "name": "iNaturalist", "url": "https://www.inaturalist.org/" },
+      { "name": "Postcrossing", "url": "https://www.postcrossing.com/" },
+      { "name": "Librivox", "url": "https://librivox.org/" },
+      { "name": "Zooniverse", "url": "https://www.zooniverse.org/" },
+      { "name": "Neocities", "url": "https://neocities.org/" },
+      { "name": "The Secret Archive", "url": "https://lumitheca.com/library/secret-archive" }
+    ],
     "NetworkPrediction": false,
     "HttpsOnlyMode": "enabled",
     "LocalNetworkAccess": {

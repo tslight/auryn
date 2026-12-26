@@ -192,6 +192,7 @@ want "the disk prompt hasn't the keymap" grep -qx KEYMAP=uk "$initrd/etc/vconsol
 want "the disk prompt hasn't the font"   grep -qx FONT=ter-u14b "$initrd/etc/vconsole.conf"
 rm -rf "$initrd"
 want "no librewolf policies"          test -f /etc/librewolf/policies/policies.json
+want "librewolf has no small web"     grep -q '"toplevel_name": "Small Web"' /etc/librewolf/policies/policies.json
 want "rootfs lost to a package"       grep -qx 'options = discard=pages' /etc/systemd/zram-generator.conf
 want "zram swap isn't on"             sh -c 'swapon --show=NAME --noheadings | grep -qx /dev/zram0'
 want "makepkg builds on two cores"    is "$(bash -c 'source /etc/makepkg.conf; for f in /etc/makepkg.conf.d/*.conf; do source "$f"; done; echo "$MAKEFLAGS"')" "-j$(nproc)"
